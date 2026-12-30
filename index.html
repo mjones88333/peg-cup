@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#07122b" />
+  <title>Peg Cup — New Year Invitational</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="sky" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="#top" aria-label="Peg Cup home"><span class="brand-mark">P</span><span>PEG<span class="brand-light">CUP</span></span></a>
+    <div class="top-event"><span class="live-dot"></span> NEW YEAR INVITATIONAL <span class="top-divider">/</span> <span id="headerStatus">REGISTRATION OPEN</span></div>
+    <button class="icon-button" id="fullscreenBtn" title="Toggle fullscreen" aria-label="Toggle fullscreen">⛶ <span>FULL SCREEN</span></button>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="eyebrow"><span>✦</span> ONE NIGHT. ONE CHAMPION.</div>
+        <h1>THE PEG<br><em>CUP</em></h1>
+        <p class="hero-sub">New Year’s Eve Invitational</p>
+        <div class="hero-rule"></div>
+        <div class="hero-note"><span class="note-icon">↗</span><span>DROP YOUR PEG.<br><b>CLAIM YOUR GLORY.</b></span></div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="orbit orbit-one"></div><div class="orbit orbit-two"></div>
+        <div class="starball"><span class="ball-star">✦</span><span class="ball-star">✦</span><span class="ball-star">✦</span><span class="ball-star">✦</span><span class="ball-star">✦</span><span class="ball-star">✦</span></div>
+        <div class="hero-spark s1">✦</div><div class="hero-spark s2">✧</div><div class="hero-spark s3">✦</div>
+        <div class="hero-caption">THE ROAD TO<br><b>THE FINAL</b></div>
+      </div>
+      <div class="hero-bottom"><span>EST. 2026</span><span class="hero-bottom-line"></span><span>THE BEAUTIFUL GAME, WITH A PEG</span></div>
+    </section>
+
+    <section class="toolbar">
+      <div class="section-heading"><span class="section-kicker">01 / TOURNAMENT DESK</span><h2>SET THE <em>STAGE</em></h2></div>
+      <div class="save-state"><span class="save-check">✓</span> AUTO-SAVED ON THIS DEVICE</div>
+    </section>
+
+    <section class="setup-grid">
+      <article class="panel registration-panel">
+        <div class="panel-head"><div><span class="section-kicker">THE LINE-UP</span><h3>PLAYER <em>REGISTRATION</em></h3></div><span class="count-badge"><b id="playerCount">0</b><small>/ 16</small></span></div>
+        <form id="playerForm" class="add-player"><label class="sr-only" for="playerName">Player name</label><input id="playerName" maxlength="24" placeholder="Enter a player name" autocomplete="off" /><button class="add-btn" type="submit">ADD PLAYER <span>＋</span></button></form>
+        <div id="playerList" class="player-list"></div>
+        <div class="registration-foot"><span>UP TO 16 PLAYERS</span><span id="registrationHint">ADD AT LEAST 2 TO DRAW</span></div>
+      </article>
+
+      <article class="panel draw-panel">
+        <div class="panel-head"><div><span class="section-kicker">ROUND OF 16 / FIRST ROUND</span><h3>MAKE THE <em>DRAW</em></h3></div><span class="draw-emblem">✦</span></div>
+        <p class="draw-intro">Let fate decide the opening clashes. Pick a draw style and put the names in the hat.</p>
+        <div class="draw-options" role="group" aria-label="Draw style"><button class="draw-mode selected" data-mode="wheel"><span class="mode-icon">◉</span><span><b>SPIN THE WHEEL</b><small>Let the wheel pick the matchups</small></span><span class="mode-check">✓</span></button><button class="draw-mode" data-mode="pot"><span class="mode-icon">◉</span><span><b>DRAW FROM THE POT</b><small>Pick names one by one</small></span><span class="mode-check">✓</span></button></div>
+        <button id="drawBtn" class="primary-btn" disabled><span>✦</span> DRAW THE FIRST ROUND <span class="btn-arrow">↗</span></button>
+        <div class="draw-foot"><span>RANDOMIZED MATCHUPS</span><span>BYES ADVANCE AUTOMATICALLY</span></div>
+      </article>
+    </section>
+
+    <section class="bracket-section" id="bracketSection">
+      <div class="bracket-title-row"><div><span class="section-kicker">02 / THE ROAD TO THE FINAL</span><h2>THE <em>BRACKET</em></h2></div><div class="bracket-actions"><button id="viewModeBtn" class="outline-btn">⊞ <span>BRACKET VIEW</span></button><button id="resetBtn" class="text-button">↻ RESET TOURNAMENT</button></div></div>
+      <div id="emptyState" class="empty-state"><div class="empty-star">✦</div><b>THE DRAW AWAITS</b><span>Add your players and start the first round to reveal the bracket.</span></div>
+      <div id="bracketWrap" class="bracket-wrap hidden"></div>
+    </section>
+
+    <section id="secondChanceSection" class="second-chance hidden">
+      <div class="bracket-title-row"><div><span class="section-kicker">THE LAST CHANCE SALOON</span><h2>SECOND <em>CHANCE</em></h2></div><span class="chance-chip">LOSER REDRAW · ONE EXTRA SHOT</span></div>
+      <p class="chance-intro">First-round losers get one more shot. Redraw all eligible players into new 1 v 1 matchups.</p>
+      <button id="redrawBtn" class="secondary-btn">◉ &nbsp; REDRAW THE LOSERS <span>↗</span></button>
+      <div id="loserBracket" class="bracket-wrap hidden"></div>
+    </section>
+
+    <section id="finalBanner" class="final-banner hidden"><span class="final-star">✦</span><span class="section-kicker">THE PEG CUP CHAMPION</span><h2 id="championName">CHAMPION</h2><span class="champion-flare">✧ &nbsp; ✦ &nbsp; ✧</span><button id="confettiBtn" class="outline-btn">✦ CELEBRATE AGAIN</button></section>
+
+    <footer><div class="footer-brand">PEG<span>CUP</span></div><span>NEW YEAR’S EVE INVITATIONAL · DROP YOUR PEG. CLAIM YOUR GLORY.</span><span>GOOD LUCK. YOU’LL NEED IT.</span></footer>
+  </main>
+  <dialog id="drawDialog" class="draw-dialog"><button class="dialog-close" id="closeDraw" aria-label="Close">×</button><span class="section-kicker" id="dialogKicker">THE OPENING DRAW</span><div class="dialog-visual" id="dialogVisual"><div class="mini-wheel">✦</div></div><h2 id="dialogTitle">DRAWING MATCHUPS</h2><p id="dialogText">The balls are rolling...</p><div id="drawResults" class="draw-results"></div><button id="confirmDraw" class="primary-btn hidden">LOCK IN THE DRAW <span>↗</span></button></dialog>
+  <div id="toast" class="toast" role="status"></div>
+  <div id="confettiLayer" aria-hidden="true"></div>
+  <script src="app.js"></script>
+</body>
+</html>
