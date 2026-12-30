@@ -9,19 +9,22 @@ function loadState(){
   try {
     const saved=Object.assign({players:[],drawn:false,rounds:null,losersRedrawn:false,champion:null},JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}'));
     // Convert older draws so a lone player waits for a loser draw instead of receiving a bye.
-    if(saved.drawn&&saved.rounds&&!saved.reentryV2){
-      const first=saved.rounds[0]||[];
-      const bye=first.findIndex(m=>(m.a&&!m.b)||(!m.a&&m.b));
-      const empty=first.findIndex(m=>!m.a&&!m.b);
-      if(bye>=0&&empty>=0){
-        const m=first[bye],name=m.a||m.b;
-        first[bye]={a:name,b:null,winner:null,sa:null,sb:null,reentry:true,loserPlaceholder:1};
-        first[empty]={a:null,b:null,winner:null,sa:null,sb:null,reentry:true,loserPlaceholder:2};
-        // Clear downstream auto-advances that came from the old bye.
-        for(let r=1;r<saved.rounds.length;r++)for(const x of saved.rounds[r]){x.a=null;x.b=null;x.winner=null;x.sa=null;x.sb=null;}
+    if(saved.drawn&&saved.rounds&&!saved.reentryV3){
+      const first=saved.rounds[0]||[],primary=first.filter(m=>m.a&&m.b&&!m.reentry);
+      const primaryNames=new Set(primary.flatMap(m=>[m.a,m.b]));
+      const redrawn=[];
+      for(const m of first.filter(x=>x.reentry))for(const name of [m.a,m.b])if(name&&primaryNames.has(name))redrawn.push(name);
+      const bye=first.find(m=>m.reentry||(m.a&&!m.b)||(!m.a&&m.b)),byeName=bye?[bye.a,bye.b].find(n=>n&&!primaryNames.has(n))||null:null;
+      const n=saved.players.length,filled=first.filter(m=>m.a&&m.b&&!m.reentry);
+      first.splice(0,first.length,...Array.from({length:8},(_,i)=>filled[i]||{a:null,b:null,winner:null,sa:null,sb:null}));
+      const byeIndex=Math.floor(n/2);
+      if(n%2&&byeName)first[byeIndex]={a:byeName,b:null,winner:null,sa:null,sb:null,reentry:true,loserPlaceholders:[1]};
+      let slot=n%2?2:1;for(let i=0;i<16-n-(n%2);i++){
+        const matchIndex=n%2?byeIndex+1+Math.floor(i/2):Math.floor(n/2)+Math.floor(i/2);
+        const m=first[matchIndex];m.reentry=true;m.loserPlaceholders=m.loserPlaceholders||[];m.loserPlaceholders.push(slot++);
       }
-      saved.reentryV2=true;
-      saved.losersRedrawn=false;
+      if(saved.rounds.length>1)for(let r=1;r<saved.rounds.length;r++)for(const x of saved.rounds[r]){x.a=null;x.b=null;x.winner=null;x.sa=null;x.sb=null;}
+      saved.drawnLosers=[...new Set(redrawn)];saved.losersRedrawn=false;saved.reentryV3=true;
     }
     return saved;
   } catch { return {players:[],drawn:false,rounds:null,losersRedrawn:false,champion:null}; }
@@ -40,12 +43,15 @@ function render(){
   $('#playerList').innerHTML=state.players.length?state.players.map((name,i)=>`<div class="player-row"><span class="player-num">${String(i+1).padStart(2,'0')}</span><span class="player-name">${escapeHtml(name)}</span>${state.drawn?'':`<button class="remove-player" data-remove="${i}" aria-label="Remove ${escapeHtml(name)}">×</button>`}</div>`).join(''):'<div class="empty-roster">No names on the team sheet yet.</div>';
   $('#emptyState').classList.toggle('hidden',state.drawn);$('#bracketWrap').classList.toggle('hidden',!state.drawn);
   if(state.drawn)renderBracket($('#bracketWrap'),state.rounds,'main');
-  const pending=state.rounds?.[0]?.some(m=>m.loserPlaceholder);
-  const show=state.drawn&&pending&&firstRoundLosers().length>0;
+  const pending=state.rounds?.[0]?.some(m=>m.loserPlaceholder||m.loserPlaceholders?.length);
+  const candidates=firstRoundLosers().filter(name=>!(state.drawnLosers||[]).includes(name));
+  const show=state.drawn&&pending;
   $('#secondChanceSection').classList.toggle('hidden',!show);
-  $('#redrawBtn').classList.toggle('hidden',state.losersRedrawn);
-  $('#redrawBtn').disabled=firstRoundLosers().length===0;
-  $('#loserBracket').classList.add('hidden');
+  $('#redrawBtn').classList.toggle('hidden',!pending||!candidates.length);
+  $('#redrawBtn').disabled=!candidates.length;
+  $('#redrawBtn').innerHTML=`◉ &nbsp; DRAW NEXT LOSER FROM THE POT${candidates.length?` (${candidates.length} READY)`:''} <span>↗</span>`;
+  $('#loserBracket').classList.toggle('hidden',!show);
+  if(show)$('#loserBracket').innerHTML=`<div class="loser-pool"><div class="pool-heading"><span>LOSERS IN THE POT</span><small>${candidates.length} READY TO DRAW</small></div><div class="pool-balls">${candidates.length?candidates.map((name,i)=>`<div class="pool-ball"><span class="ball-number">${String(i+1).padStart(2,'0')}</span><b>${escapeHtml(name)}</b><span>READY</span></div>`).join(''):'<div class="pool-empty">Losers appear here as first-round scores are saved.</div>'}</div><p class="pool-help">Each pick fills the next numbered LOSER place in the bracket.</p></div>`;
   $('#finalBanner').classList.toggle('hidden',!state.champion);if(state.champion)$('#championName').textContent=state.champion.toUpperCase();
   $('#viewModeBtn').innerHTML=document.body.classList.contains('scoreboard')?'⊞ <span>BRACKET VIEW</span>':'⛶ <span>TV SCOREBOARD</span>';
 }
@@ -57,7 +63,13 @@ function makeInitialDraw(order){
   const matches=Array.from({length:8},()=>({a:null,b:null,winner:null,sa:null,sb:null}));
   let i=0;
   for(;i+1<order.length;i+=2)matches[i/2]={a:order[i],b:order[i+1],winner:null,sa:null,sb:null};
-  if(i<order.length){const index=Math.min(7,Math.floor(i/2));matches[index]={a:order[i],b:null,winner:null,sa:null,sb:null,reentry:true,loserPlaceholder:1};}
+  let nextLoserNumber=1;
+  if(i<order.length){const index=Math.min(7,Math.floor(i/2));matches[index]={a:order[i],b:null,winner:null,sa:null,sb:null,reentry:true,loserPlaceholders:[nextLoserNumber++]};}
+  for(let n=order.length+(order.length%2);n<16;n++){
+    const vacancyIndex=nextLoserNumber-1;
+    const index=order.length%2?Math.floor(order.length/2)+Math.ceil(vacancyIndex/2):Math.floor(order.length/2)+Math.floor(vacancyIndex/2);
+    const match=matches[index];match.reentry=true;match.loserPlaceholders=match.loserPlaceholders||[];match.loserPlaceholders.push(nextLoserNumber++);
+  }
   const rounds=[matches,...[4,2,1].map(n=>Array.from({length:n},()=>({a:null,b:null,winner:null,sa:null,sb:null})))];
   syncRounds(rounds);return rounds;
 }
@@ -68,18 +80,18 @@ function showDraw(order,matches){
   $('#dialogText').textContent='Names drawn into their opening clashes.';
   $('#dialogVisual').innerHTML='<div class="mini-wheel">✦</div>';
   const results=[];
-  matches.forEach((m,i)=>{if(m.a&&m.b)results.push(`<div class="draw-result"><span>${escapeHtml(m.a)} <i>vs</i> ${escapeHtml(m.b)}</span><span>${String(i+1).padStart(2,'0')}</span></div>`);else if(m.reentry)results.push(`<div class="draw-result"><span>${escapeHtml(m.a)} <i>vs</i> LOSER 1</span><span>${String(i+1).padStart(2,'0')}</span></div>`);});
+  matches.forEach((m,i)=>{const placeholders=m.loserPlaceholders||[];if(m.a&&m.b)results.push(`<div class="draw-result"><span>${escapeHtml(m.a)} <i>vs</i> ${escapeHtml(m.b)}</span><span>${String(i+1).padStart(2,'0')}</span></div>`);else if(m.a&&placeholders.length)results.push(`<div class="draw-result"><span>${escapeHtml(m.a)} <i>vs</i> LOSER ${placeholders.join(' / ')}</span><span>${String(i+1).padStart(2,'0')}</span></div>`);else if(placeholders.length)results.push(`<div class="draw-result"><span>${placeholders.map(n=>`LOSER ${n}`).join(' <i>vs</i> ')}</span><span>${String(i+1).padStart(2,'0')}</span></div>`);});
   $('#drawResults').innerHTML=results.join('');$('#confirmDraw').classList.remove('hidden');dialog.showModal();
 }
 $('#closeDraw').addEventListener('click',()=>$('#drawDialog').close());
-$('#confirmDraw').addEventListener('click',()=>{if(!proposedDraw)return;state.rounds=proposedDraw;state.drawn=true;state.champion=null;state.losersRedrawn=false;state.reentryV2=true;proposedDraw=null;$('#drawDialog').close();save();notify('The first round is locked in.');});
+$('#confirmDraw').addEventListener('click',()=>{if(!proposedDraw)return;state.rounds=proposedDraw;state.drawn=true;state.champion=null;state.losersRedrawn=false;state.drawnLosers=[];state.reentryV3=true;proposedDraw=null;$('#drawDialog').close();save();notify('The first round is locked in.');});
 
 function syncRounds(rounds){
   for(let r=1;r<rounds.length;r++)for(let i=0;i<rounds[r].length;i++){
     const sourceA=rounds[r-1][i*2],sourceB=rounds[r-1][i*2+1],m=rounds[r][i];
     const a=sourceA?.winner||null,b=sourceB?.winner||null;
-    const pendingA=!!(sourceA&&(sourceA.loserPlaceholder||sourceA.pendingA||sourceA.pendingB));
-    const pendingB=!!(sourceB&&(sourceB.loserPlaceholder||sourceB.pendingA||sourceB.pendingB));
+    const pendingA=!!(sourceA&&(sourceA.loserPlaceholder||sourceA.loserPlaceholders?.length||sourceA.pendingA||sourceA.pendingB));
+    const pendingB=!!(sourceB&&(sourceB.loserPlaceholder||sourceB.loserPlaceholders?.length||sourceB.pendingA||sourceB.pendingB));
     if(m.a!==a||m.b!==b){m.a=a;m.b=b;m.sa=null;m.sb=null;m.winner=null;}
     m.pendingA=pendingA;m.pendingB=pendingB;
     if(a&&!b&&!pendingB)m.winner=a;else if(b&&!a&&!pendingA)m.winner=b;else if(!a&&!b)m.winner=null;
@@ -94,11 +106,13 @@ function renderBracket(root,rounds,kind){
   root.innerHTML=`<div class="bracket-grid">${rounds.map((matches,r)=>`<div class="bracket-round"><div class="round-label">${labels[r]||`ROUND ${r+1}`}</div>${matches.map((m,i)=>matchCard(m,kind,r,i)).join('')}</div>`).join('')}</div>`;
 }
 function matchCard(m,kind,r,i){
-  const placeholder=m.loserPlaceholder, pending=!!m.pendingA||!!m.pendingB;
+  const placeholders=m.loserPlaceholders||(m.loserPlaceholder?[m.loserPlaceholder]:[]),pending=!!m.pendingA||!!m.pendingB;
+  const placeholder=placeholders.length;
   const status=m.winner?'FINAL':placeholder?'DRAW PENDING':pending?'AWAITING DRAW':m.a&&m.b?'UP NEXT':m.a||m.b?'WAITING':'VACANT';
-  const players=`${playerSlot(m.a,m,0)}${placeholder?`<div class="match-player empty"><span class="name">LOSER ${m.loserPlaceholder}</span><span class="score">?</span></div>`:playerSlot(m.b,m,1)}`;
+  const placeholderSlots=placeholders.map(n=>`<div class="match-player empty"><span class="name">LOSER ${n}</span><span class="score">?</span></div>`).join('');
+  const players=`${m.a?playerSlot(m.a,m,0):placeholder?placeholderSlots:playerSlot(null,m,0)}${m.a&&m.b?playerSlot(m.b,m,1):m.a?placeholderSlots:placeholder?'':playerSlot(m.b,m,1)}`;
   const scoreFields=m.a&&m.b?`<form class="inline-score" data-match="${kind},${r},${i}"><label class="sr-only">${escapeHtml(m.a)} score</label><input type="number" min="0" max="999" inputmode="numeric" placeholder="0" value="${m.sa??''}" data-side="a"><span>:</span><label class="sr-only">${escapeHtml(m.b)} score</label><input type="number" min="0" max="999" inputmode="numeric" placeholder="0" value="${m.sb??''}" data-side="b"><button type="submit">SAVE</button></form>`:'';
-  return `<div class="match-card ${placeholder||pending||(!m.a&&!m.b)?'pending':''}"><div class="match-meta"><span>MATCH ${String(i+1).padStart(2,'0')}</span><span>${status}</span></div><div class="match-players">${players}</div>${scoreFields}${m.winner?`<div class="match-note">${escapeHtml(m.winner)} ADVANCES</div>`:placeholder?'<div class="match-note">LOSER POT DRAW WILL FILL THIS PLACE</div>':pending?'<div class="match-note">WAITING FOR LOSER POT DRAW</div>':!m.a&&!m.b?'<div class="match-note">NO PLAYER DRAWN</div>':''}</div>`;
+  return `<div class="match-card ${placeholder||pending||(!m.a&&!m.b)?'pending':''}"><div class="match-meta"><span>MATCH ${String(i+1).padStart(2,'0')}</span><span>${status}</span></div><div class="match-players">${players}</div>${scoreFields}${m.winner?`<div class="match-note">${escapeHtml(m.winner)} ADVANCES</div>`:placeholder?'<div class="match-note">LOSER POT DRAW WILL FILL THESE PLACES</div>':pending?'<div class="match-note">WAITING FOR LOSER POT DRAW</div>':!m.a&&!m.b?'<div class="match-note">NO PLAYER DRAWN</div>':''}</div>`;
 }
 function playerSlot(name,m,index){if(!name)return '<div class="match-player empty"><span class="name">TBD</span><span class="score">–</span></div>';const winner=m.winner===name;return `<div class="match-player ${winner?'winner':''}"><span class="name">${escapeHtml(name)}</span><span class="score">${m.sa===null?'':index===0?m.sa:m.sb}</span>${winner?'<span>✦</span>':''}</div>`;}
 
@@ -110,10 +124,12 @@ document.body.addEventListener('submit',e=>{
   m.sa=a;m.sb=b;m.winner=a>b?m.a:m.b;syncRounds(rounds);const final=rounds.at(-1)?.[0];state.champion=final?.a&&final?.b&&final.winner?final.winner:null;save();if(state.champion)celebrate();
 });
 $('#redrawBtn').addEventListener('click',()=>{
-  const losers=shuffle(firstRoundLosers());if(!losers.length)return notify('Score a first-round match to put a loser in the pot.');
-  const winner=losers[0],match=state.rounds[0].find(m=>m.loserPlaceholder);if(!match)return notify('There is no open loser place.');
-  match.b=winner;match.loserPlaceholder=null;match.reentry=true;match.winner=null;match.sa=null;match.sb=null;
-  state.losersRedrawn=true;syncRounds(state.rounds);state.champion=null;save();notify(`${winner} drawn from the pot to face ${match.a}.`);
+  const losers=shuffle(firstRoundLosers().filter(name=>!(state.drawnLosers||[]).includes(name)));if(!losers.length)return notify('Score a first-round match to put a loser in the pot.');
+  const next=state.rounds[0].find(m=>m.loserPlaceholders?.length||m.loserPlaceholder);if(!next)return notify('There are no open loser places.');
+  const winner=losers[0],slots=next.loserPlaceholders||[next.loserPlaceholder];slots.shift();next.loserPlaceholders=slots;delete next.loserPlaceholder;
+  if(next.a&&!next.b)next.b=winner;else if(!next.a)next.a=winner;else if(!next.b)next.b=winner;else return notify('That match is already full.');
+  next.reentry=true;next.winner=null;next.sa=null;next.sb=null;state.drawnLosers=[...(state.drawnLosers||[]),winner];
+  syncRounds(state.rounds);state.champion=null;save();notify(`${winner} drawn into the next open loser place.`);
 });
 $('#resetBtn').addEventListener('click',()=>{if(!confirm('Reset this tournament and clear its saved players and scores?'))return;localStorage.removeItem(STORAGE_KEY);location.reload();});
 $('#fullscreenBtn').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{notify('Use your browser menu to enter fullscreen.');}});
