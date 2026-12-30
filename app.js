@@ -117,6 +117,10 @@ function renderWheel(names){
     sectors+='<path d="'+path+'" fill="'+colors[i%colors.length]+'" stroke="#9cb8ed" stroke-opacity=".45" stroke-width="1.2"/><polygon points="'+wheelStar(sx,sy,4)+'" fill="'+(i%4===0?'#f1d58b':'#d9e6ff')+'" fill-opacity=".8"/><text class="wheel-name" x="'+tx.toFixed(2)+'" y="'+ty.toFixed(2)+'" text-anchor="middle" dominant-baseline="middle" transform="rotate('+tangent.toFixed(1)+' '+tx.toFixed(2)+' '+ty.toFixed(2)+')" font-size="'+font+'" '+(name.length>9?'textLength="'+arc.toFixed(1)+'" lengthAdjust="spacingAndGlyphs"':'')+'><title>'+escapeHtml(name)+'</title>'+short+'</text>';});
   root.innerHTML='<div class="wheel-wrap"><div class="wheel-pointer" aria-hidden="true"></div><svg id="nameWheel" viewBox="0 0 420 420" role="img" aria-label="Name draw wheel with '+names.length+' names"><circle cx="210" cy="210" r="202" fill="#08142c" stroke="#d9bd78" stroke-width="5"/><g id="wheelDisk" style="transform:rotate('+wheelRotation+'deg);transform-origin:210px 210px">'+sectors+'<circle cx="210" cy="210" r="31" fill="#08162e" stroke="#e1c87e" stroke-width="3"/><circle cx="210" cy="210" r="23" fill="#18345d" stroke="#88acdf" stroke-opacity=".55"/><text x="210" y="214" text-anchor="middle" font-size="15" fill="#f1d58b">&#10022;</text></g><circle cx="210" cy="210" r="195" fill="none" stroke="#f4df9e" stroke-opacity=".7" stroke-width="1"/></svg></div><small class="wheel-count">'+names.length+' NAME'+(names.length===1?'':'S')+' ON THE WHEEL</small>';
 }
+function refreshWheel(names){
+  const root=$('#potPreview');if(!root)return;root.classList.add('wheel-refreshing');
+  return new Promise(resolve=>setTimeout(()=>{renderWheel(names);requestAnimationFrame(()=>{root.classList.remove('wheel-refreshing');resolve();});},160));
+}
 function renderDrawControls(){
   const root=$('#drawCeremony'),d=activeDraw;if(!root||!d)return;
   let result='<div class="wheel-result waiting"><span>READY TO SPIN</span><strong>Choose a player</strong></div>';
@@ -134,7 +138,7 @@ function openBallDraw(kind){
     const slots=match.loserPlaceholders||[match.loserPlaceholder],required=(match.a||match.b)?1:slots.length;
     activeDraw={kind:'chance',required,selected:[],available:shuffle(firstRoundLosers().filter(name=>!(state.drawnLosers||[]).includes(name))),matchIndex:state.rounds[0].indexOf(match)};
   }
-  renderWheel(activeDraw.available);renderDrawControls();$('#drawPanel').scrollIntoView({behavior:'smooth',block:'nearest'});return true;
+  renderWheel(activeDraw.available);renderDrawControls();if(innerWidth<760||innerHeight<900)$('#drawPanel').scrollIntoView({behavior:'smooth',block:'nearest'});return true;
 }
 function commitDrawPick(){
   const d=activeDraw,names=d.selected;
@@ -152,10 +156,10 @@ async function spinWheel(){
   if(!activeDraw||drawAnimating||activeDraw.complete)return;
   const names=activeDraw.available;if(!names.length)return notify('There are no names left on this wheel.');
   const index=Math.floor(Math.random()*names.length),slice=360/names.length,offset=(index+.5)*slice,current=((wheelRotation%360)+360)%360,delta=((360-(offset+current)%360)%360),target=wheelRotation+360*5+delta;
-  const disk=$('#wheelDisk');if(!disk)return;drawAnimating=true;$('#drawBtn').disabled=true;disk.style.transition='transform 4.4s cubic-bezier(.08,.72,.12,1)';disk.style.transform='rotate('+target+'deg)';
-  await new Promise(resolve=>setTimeout(resolve,4500));wheelRotation=target%360;const winner=names[index];activeDraw.available.splice(index,1);activeDraw.selected.push(winner);drawAnimating=false;
-  renderWheel(activeDraw.available);renderDrawControls();
-  if(activeDraw.selected.length>=activeDraw.required){await new Promise(resolve=>setTimeout(resolve,550));commitDrawPick();}
+  const disk=$('#wheelDisk');if(!disk)return;drawAnimating=true;$('#drawBtn').disabled=true;disk.style.transition='transform 4.6s cubic-bezier(.12,.82,.14,1)';requestAnimationFrame(()=>{disk.style.transform='rotate('+target+'deg)';});
+  await new Promise(resolve=>{let done=false;const finish=()=>{if(done)return;done=true;resolve();};disk.addEventListener('transitionend',finish,{once:true});setTimeout(finish,5000);});wheelRotation=target%360;const winner=names[index];activeDraw.available.splice(index,1);activeDraw.selected.push(winner);drawAnimating=false;
+  await refreshWheel(activeDraw.available);renderDrawControls();
+  if(activeDraw.selected.length>=activeDraw.required){await new Promise(resolve=>setTimeout(resolve,360));commitDrawPick();}
 }
 
 
@@ -202,7 +206,7 @@ document.body.addEventListener('submit',e=>{
 $('#redrawBtn').addEventListener('click',()=>{if(openBallDraw('chance'))spinWheel();});
 $('#resetBtn').addEventListener('click',()=>{if(!confirm('Reset this tournament and clear its saved players and scores?'))return;localStorage.removeItem(STORAGE_KEY);location.reload();});
 $('#fullscreenBtn').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{notify('Use your browser menu to enter fullscreen.');}});
-$('#viewModeBtn').addEventListener('click',()=>{document.body.classList.toggle('scoreboard');$('#viewModeBtn').textContent=document.body.classList.contains('scoreboard')?'SETUP VIEW':'BRACKET VIEW';window.scrollTo({top:0,behavior:'smooth'});});
+$('#viewModeBtn').addEventListener('click',()=>{document.body.classList.toggle('scoreboard');$('#viewModeBtn').textContent=document.body.classList.contains('scoreboard')?'SETUP VIEW':'BRACKET VIEW';document.documentElement.scrollTop=0;document.body.scrollTop=0;});
 $('#confettiBtn').addEventListener('click',celebrate);
 function notify(text){const t=$('#toast');t.textContent=text;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2300);}
 function celebrate(){const layer=$('#confettiLayer');const colors=['#e6c779','#74a7ff','#6fddb8','#f4f6ff'];for(let i=0;i<72;i++){const p=document.createElement('i');p.className='confetti';p.style.left=`${Math.random()*100}%`;p.style.background=colors[i%colors.length];p.style.animationDelay=`${Math.random()*.7}s`;layer.appendChild(p);setTimeout(()=>p.remove(),3300);}}
