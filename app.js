@@ -4,6 +4,7 @@ const $ = (s) => document.querySelector(s);
 const state = loadState();
 let activeDraw = null;
 let drawAnimating = false;
+let wheelRotation = 0;
 let toastTimer;
 
 function loadState(){
@@ -58,8 +59,10 @@ function render(){
   $('#playerForm button').disabled=state.drawn||state.players.length>=16;
   $('#registrationHint').textContent=state.drawn?'DRAW LOCKED':state.players.length<2?'ADD AT LEAST 2 TO DRAW':`${16-state.players.length} PLACES REMAINING`;
   $('#playerList').innerHTML=state.players.length?state.players.map((name,i)=>`<div class="player-row"><span class="player-num">${String(i+1).padStart(2,'0')}</span><span class="player-name">${escapeHtml(name)}</span>${state.drawn?'':`<button class="remove-player" data-remove="${i}" aria-label="Remove ${escapeHtml(name)}">×</button>`}</div>`).join(''):'<div class="empty-roster">No names on the team sheet yet.</div>';
-  const potNames=state.drawSession?(state.drawSession.done?[]:state.drawSession.remaining):state.players;
-  $('#potPreview').innerHTML=potNames.length?'<div class="pot-display"><div class="pot-vessel"><div class="pot-balls">'+potNames.map((name,i)=>'<span class="pot-ball" style="--ball-index:'+i+'" title="'+escapeHtml(name)+'">'+escapeHtml(name.slice(0,4).toUpperCase())+'</span>').join('')+'</div><div class="pot-front"></div><div class="pot-rim"></div></div><small>'+potNames.length+' BALL'+(potNames.length===1?'S':'')+' READY</small></div>':'<div class="pot-empty">'+(state.players.length?'The pot is empty.':'Add names to fill the draw pot.')+'</div>';
+  const mainPot=state.drawSession?(state.drawSession.done?[]:state.drawSession.remaining):state.players;
+  const losersReady=state.drawn&&state.drawSession?.done?firstRoundLosers().filter(name=>!(state.drawnLosers||[]).includes(name)):[];
+  const potNames=activeDraw&&!activeDraw.complete?activeDraw.available:(mainPot.length?mainPot:losersReady);
+  renderWheel(potNames);
   $('#emptyState').classList.toggle('hidden',state.drawn);$('#bracketWrap').classList.toggle('hidden',!state.drawn);
   if(state.drawn)renderBracket($('#bracketWrap'),state.rounds,'main');
   const pending=state.rounds?.[0]?.some(m=>m.loserPlaceholder||m.loserPlaceholders?.length);
@@ -104,11 +107,20 @@ function finishPrimaryDraw(byeName){
   for(let i=0;i<totalLoserPlaces-(n%2);i++){const index=n%2?pairCount+1+Math.floor(i/2):pairCount+Math.floor(i/2),m=matches[index];m.pendingA=false;m.pendingB=false;m.reentry=true;m.loserPlaceholders=m.loserPlaceholders||[];m.loserPlaceholders.push(slot++);}
   state.drawSession.done=true;state.drawSession.oddPending=false;state.drawSession.remaining=[];syncRounds(state.rounds);
 }
-function renderInlineDraw(){
+function wheelPoint(radius,angle){const radians=angle*Math.PI/180;return [210+Math.cos(radians)*radius,210+Math.sin(radians)*radius];}
+function wheelStar(x,y,r){const points=[];for(let i=0;i<10;i++){const angle=(-90+i*36)*Math.PI/180,rad=i%2?r*.43:r;points.push((x+Math.cos(angle)*rad).toFixed(1)+','+(y+Math.sin(angle)*rad).toFixed(1));}return points.join(' ');}
+function renderWheel(names){
+  const root=$('#potPreview');if(!root)return;
+  if(!names.length){root.innerHTML='<div class="wheel-empty"><div class="wheel-empty-mark">&#10022;</div><span>'+(state.players.length?'THE WHEEL IS CLEAR':'ADD PLAYERS TO FILL THE WHEEL')+'</span></div>';return;}
+  const colors=['#133765','#172c59','#26366b','#193d68','#29234e','#1d4a73','#10264b','#334064'];const slice=360/names.length;let sectors='';
+  names.forEach((name,i)=>{const start=-90+i*slice,end=start+slice,mid=(start+end)/2,[x1,y1]=wheelPoint(184,start),[x2,y2]=wheelPoint(184,end),large=slice>180?1:0,[tx,ty]=wheelPoint(names.length>10?133:123,mid),path=names.length===1?'M210 210 L210 26 A184 184 0 1 1 210 394 A184 184 0 1 1 210 26 Z':'M210 210 L'+x1.toFixed(2)+' '+y1.toFixed(2)+' A184 184 0 '+large+' 1 '+x2.toFixed(2)+' '+y2.toFixed(2)+' Z';let tangent=mid+90;while(tangent<0)tangent+=360;while(tangent>=360)tangent-=360;if(tangent>90&&tangent<270)tangent+=180;const font=names.length>12?7:names.length>8?8:names.length>4?9:11,arc=Math.max(30,Math.min(88,(slice*Math.PI/180)*(names.length>10?133:123)-8)),short=escapeHtml(name.length>16?name.slice(0,15)+'...':name);const [sx,sy]=wheelPoint(163,mid);
+    sectors+='<path d="'+path+'" fill="'+colors[i%colors.length]+'" stroke="#9cb8ed" stroke-opacity=".45" stroke-width="1.2"/><polygon points="'+wheelStar(sx,sy,4)+'" fill="'+(i%4===0?'#f1d58b':'#d9e6ff')+'" fill-opacity=".8"/><text class="wheel-name" x="'+tx.toFixed(2)+'" y="'+ty.toFixed(2)+'" text-anchor="middle" dominant-baseline="middle" transform="rotate('+tangent.toFixed(1)+' '+tx.toFixed(2)+' '+ty.toFixed(2)+')" font-size="'+font+'" '+(names.length>8?'textLength="'+arc.toFixed(1)+'" lengthAdjust="spacingAndGlyphs"':'')+'>'+short+'</text>';});
+  root.innerHTML='<div class="wheel-wrap"><div class="wheel-pointer" aria-hidden="true"></div><svg id="nameWheel" viewBox="0 0 420 420" role="img" aria-label="Name draw wheel with '+names.length+' names"><circle cx="210" cy="210" r="202" fill="#08142c" stroke="#d9bd78" stroke-width="5"/><g id="wheelDisk" style="transform:rotate('+wheelRotation+'deg);transform-origin:210px 210px">'+sectors+'<circle cx="210" cy="210" r="31" fill="#08162e" stroke="#e1c87e" stroke-width="3"/><circle cx="210" cy="210" r="23" fill="#18345d" stroke="#88acdf" stroke-opacity=".55"/><text x="210" y="214" text-anchor="middle" font-size="15" fill="#f1d58b">&#10022;</text></g><circle cx="210" cy="210" r="195" fill="none" stroke="#f4df9e" stroke-opacity=".7" stroke-width="1"/></svg></div><small class="wheel-count">'+names.length+' NAME'+(names.length===1?'':'S')+' ON THE WHEEL</small>';
+}
+function renderDrawControls(){
   const root=$('#drawCeremony'),d=activeDraw;if(!root||!d)return;
-  const ballMarkup=d.available.map((name,i)=>'<span class="draw-ball" data-ball-index="'+i+'" title="'+escapeHtml(name)+'"><span>'+escapeHtml(name.slice(0,4).toUpperCase())+'</span></span>').join('');
   const picked=d.selected.map((name,i)=>'<span class="picked-name"><b>'+String(i+1).padStart(2,'0')+'</b>'+escapeHtml(name)+'</span>').join('');
-  root.innerHTML='<div class="draw-stage" id="drawStage"><div class="draw-stage-glow"></div><div class="draw-vessel"><div class="draw-pool">'+ballMarkup+'</div><div class="draw-vessel-front"></div><div class="draw-rim"></div></div><svg class="draw-hand" viewBox="0 0 120 190" aria-hidden="true"><path class="hand-sleeve" d="M67 0h53v75l-20 22-42-20z"/><path class="hand-cuff" d="M56 70l45 17-10 22-45-17z"/><path class="hand-skin" d="M57 82c-8-4-15 1-16 9l-4 31c-1 9 4 17 13 20l17 7c9 3 19-2 22-11l12-34c2-7-8-11-11-4l-6 13 7-24c2-8-9-11-12-3l-8 19 5-28c1-8-10-10-12-2l-5 24 3-12c2-7-8-10-11-3l-5 15 2-9c1-5-4-9-9-8z"/></svg></div><div class="draw-picks">'+(picked||'<span class="draw-prompt">Pick balls one at a time from the pot.</span>')+'</div><p class="draw-hint">'+(d.complete?'Matchup is on the bracket. Enter the score to continue.':d.selected.length?'Pick the second ball.':'Pick the first ball.')+'</p><button id="pickBallBtn" class="primary-btn" '+(d.complete||!d.available.length?'disabled':'')+'>'+(d.complete?'MATCHUP ON BRACKET':d.selected.length?'PICK SECOND BALL':'PICK A BALL')+' <span class="btn-arrow">&rarr;</span></button>';
+  root.innerHTML='<div class="wheel-selections">'+(picked||'<span class="draw-prompt">Spin to select the first player.</span>')+'</div><p class="draw-hint">'+(d.complete?'Matchup is on the bracket. Enter the score to continue.':d.selected.length?'Spin again for the opponent.':'The pointer selects the winner.')+'</p><button id="spinWheelBtn" class="primary-btn" '+(d.complete||!d.available.length?'disabled':'')+'>'+(d.complete?'MATCHUP ON BRACKET':d.selected.length?'SPIN FOR OPPONENT':'SPIN THE WHEEL')+' <span class="btn-arrow">&#8635;</span></button>';
 }
 function openBallDraw(kind){
   if(kind==='main'){const ds=state.drawSession;activeDraw={kind:'main',required:ds.oddPending?1:2,selected:[],available:[...ds.remaining],matchIndex:ds.pairNo};}
@@ -117,7 +129,7 @@ function openBallDraw(kind){
     const slots=match.loserPlaceholders||[match.loserPlaceholder],required=(match.a||match.b)?1:slots.length;
     activeDraw={kind:'chance',required,selected:[],available:shuffle(firstRoundLosers().filter(name=>!(state.drawnLosers||[]).includes(name))),matchIndex:state.rounds[0].indexOf(match)};
   }
-  $('#drawCeremony').classList.remove('hidden');renderInlineDraw();$('#drawCeremony').scrollIntoView({behavior:'smooth',block:'nearest'});
+  $('#drawCeremony').classList.remove('hidden');renderWheel(activeDraw.available);renderDrawControls();$('#drawCeremony').scrollIntoView({behavior:'smooth',block:'nearest'});
 }
 function commitDrawPick(){
   const d=activeDraw,names=d.selected;
@@ -129,18 +141,16 @@ function commitDrawPick(){
     if(m.a&&!m.b)m.b=names[0];else if(!m.a&&d.required===1)m.a=names[0];else{m.a=names[0];m.b=names[1];}
     m.reentry=true;m.winner=null;m.sa=null;m.sb=null;if(!hadPlayer&&d.required===1&&!slots.length)m.winner=names[0];state.drawnLosers=[...(state.drawnLosers||[]),...names];syncRounds(state.rounds);
   }
-  d.complete=true;state.champion=null;save();renderInlineDraw();
+  d.complete=true;state.champion=null;save();renderDrawControls();
 }
 $('#drawCeremony').addEventListener('click',async e=>{
-  if(!e.target.closest('#pickBallBtn')||!activeDraw||drawAnimating||activeDraw.complete)return;
-  const stage=$('#drawStage'),source=stage.querySelector('.draw-ball[data-ball-index="0"]');if(!source)return notify('There are no names left in this pot.');
-  const name=activeDraw.available[0],rect=source.getBoundingClientRect(),bounds=stage.getBoundingClientRect();
-  const shell=document.createElement('div');shell.className='picked-ball';shell.style.left=(rect.left-bounds.left)+'px';shell.style.top=(rect.top-bounds.top)+'px';shell.innerHTML='<span class="ball-shell top"></span><span class="ball-shell bottom"></span><b class="ball-reveal-name"></b>';stage.appendChild(shell);source.classList.add('ball-being-picked');
-  drawAnimating=true;$('#pickBallBtn').disabled=true;stage.classList.add('hand-reaching');await new Promise(resolve=>setTimeout(resolve,620));shell.classList.add('lifting');stage.classList.remove('hand-reaching');await new Promise(resolve=>setTimeout(resolve,560));
-  shell.querySelector('.ball-reveal-name').textContent=name;shell.classList.add('opened');await new Promise(resolve=>setTimeout(resolve,740));
-  activeDraw.available.shift();activeDraw.selected.push(name);drawAnimating=false;
-  if(activeDraw.selected.length<activeDraw.required){renderInlineDraw();return;}
-  commitDrawPick();
+  if(!e.target.closest('#spinWheelBtn')||!activeDraw||drawAnimating||activeDraw.complete)return;
+  const names=activeDraw.available;if(!names.length)return notify('There are no names left on this wheel.');
+  const index=Math.floor(Math.random()*names.length),slice=360/names.length,offset=(index+.5)*slice,current=((wheelRotation%360)+360)%360,delta=((360-(offset+current)%360)%360),target=wheelRotation+360*5+delta;
+  const disk=$('#wheelDisk');if(!disk)return;drawAnimating=true;$('#spinWheelBtn').disabled=true;disk.style.transition='transform 4.4s cubic-bezier(.08,.72,.12,1)';disk.style.transform='rotate('+target+'deg)';
+  await new Promise(resolve=>setTimeout(resolve,4500));wheelRotation=target%360;const winner=names[index];activeDraw.available.splice(index,1);activeDraw.selected.push(winner);drawAnimating=false;
+  renderWheel(activeDraw.available);renderDrawControls();
+  if(activeDraw.selected.length>=activeDraw.required){await new Promise(resolve=>setTimeout(resolve,550));commitDrawPick();}
 });
 
 function syncRounds(rounds){
