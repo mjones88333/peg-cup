@@ -26,6 +26,17 @@ function loadState(){
       if(saved.rounds.length>1)for(let r=1;r<saved.rounds.length;r++)for(const x of saved.rounds[r]){x.a=null;x.b=null;x.winner=null;x.sa=null;x.sb=null;}
       saved.drawnLosers=[...new Set(redrawn)];saved.losersRedrawn=false;saved.reentryV3=true;
     }
+    // If an older redraw recorded a chosen loser but migration left their slot empty, restore them.
+    if(saved.drawn&&saved.rounds){
+      const first=saved.rounds[0]||[];
+      for(const name of saved.drawnLosers||[]){
+        if(first.some(m=>m.reentry&&(m.a===name||m.b===name)))continue;
+        const target=first.find(m=>m.loserPlaceholders?.length||m.loserPlaceholder);if(!target)break;
+        const slots=target.loserPlaceholders||[target.loserPlaceholder];slots.shift();target.loserPlaceholders=slots;delete target.loserPlaceholder;
+        if(target.a&&!target.b)target.b=name;else if(!target.a)target.a=name;else if(!target.b)target.b=name;
+      }
+      syncRounds(saved.rounds);
+    }
     return saved;
   } catch { return {players:[],drawn:false,rounds:null,losersRedrawn:false,champion:null}; }
 }
@@ -90,8 +101,8 @@ function syncRounds(rounds){
   for(let r=1;r<rounds.length;r++)for(let i=0;i<rounds[r].length;i++){
     const sourceA=rounds[r-1][i*2],sourceB=rounds[r-1][i*2+1],m=rounds[r][i];
     const a=sourceA?.winner||null,b=sourceB?.winner||null;
-    const pendingA=!!(sourceA&&(sourceA.loserPlaceholder||sourceA.loserPlaceholders?.length||sourceA.pendingA||sourceA.pendingB));
-    const pendingB=!!(sourceB&&(sourceB.loserPlaceholder||sourceB.loserPlaceholders?.length||sourceB.pendingA||sourceB.pendingB));
+    const pendingA=!!(sourceA&&(sourceA.loserPlaceholder||sourceA.loserPlaceholders?.length||(sourceA.a&&sourceA.b&&!sourceA.winner)||sourceA.pendingA||sourceA.pendingB));
+    const pendingB=!!(sourceB&&(sourceB.loserPlaceholder||sourceB.loserPlaceholders?.length||(sourceB.a&&sourceB.b&&!sourceB.winner)||sourceB.pendingA||sourceB.pendingB));
     if(m.a!==a||m.b!==b){m.a=a;m.b=b;m.sa=null;m.sb=null;m.winner=null;}
     m.pendingA=pendingA;m.pendingB=pendingB;
     if(a&&!b&&!pendingB)m.winner=a;else if(b&&!a&&!pendingA)m.winner=b;else if(!a&&!b)m.winner=null;
