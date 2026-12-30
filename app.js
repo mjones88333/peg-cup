@@ -79,7 +79,7 @@ function render(){
   $('#loserBracket').classList.toggle('hidden',!show);
   if(show)$('#loserBracket').innerHTML='<div class="loser-pool"><div class="pool-heading"><span>LOSERS ON THE WHEEL</span><small>'+candidates.length+' READY TO DRAW</small></div><div class="pool-balls">'+(candidates.length?candidates.map((name,i)=>'<div class="pool-ball"><span class="ball-number">'+String(i+1).padStart(2,'0')+'</span><b>'+escapeHtml(name)+'</b><span>READY</span></div>').join(''):'<div class="pool-empty">Losers appear here as first-round scores are saved.</div>')+'</div><p class="pool-help">'+(activeReentry?'Finish the current loser match before drawing the next pairing.':loserPicksNeeded>1?'Draw two loser balls to make this matchup.':'Draw the next loser to make this matchup.')+'</p></div>';
   $('#finalBanner').classList.toggle('hidden',!state.champion);if(state.champion)$('#championName').textContent=state.champion.toUpperCase();
-  $('#viewModeBtn').innerHTML=document.body.classList.contains('scoreboard')?'⊞ <span>BRACKET VIEW</span>':'⛶ <span>TV SCOREBOARD</span>';
+  $('#viewModeBtn').textContent=document.body.classList.contains('scoreboard')?'SETUP VIEW':'BRACKET VIEW';
 }
 function addPlayer(name){name=name.trim().replace(/\s+/g,' ');if(!name)return;if(state.players.length>=16)return notify('The line-up is full at 16 players.');if(state.players.some(n=>n.toLowerCase()===name.toLowerCase()))return notify('That name is already on the team sheet.');state.players.push(name);$('#playerName').value='';save();}
 $('#playerForm').addEventListener('submit',e=>{e.preventDefault();addPlayer($('#playerName').value);});
@@ -202,7 +202,7 @@ document.body.addEventListener('submit',e=>{
 $('#redrawBtn').addEventListener('click',()=>{if(openBallDraw('chance'))spinWheel();});
 $('#resetBtn').addEventListener('click',()=>{if(!confirm('Reset this tournament and clear its saved players and scores?'))return;localStorage.removeItem(STORAGE_KEY);location.reload();});
 $('#fullscreenBtn').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{notify('Use your browser menu to enter fullscreen.');}});
-$('#viewModeBtn').addEventListener('click',()=>{document.body.classList.toggle('scoreboard');$('#viewModeBtn').innerHTML=document.body.classList.contains('scoreboard')?'⊞ <span>BRACKET VIEW</span>':'⛶ <span>TV SCOREBOARD</span>';document.querySelector('#bracketSection').scrollIntoView({behavior:'smooth'});});
+  $('#viewModeBtn').textContent=document.body.classList.contains('scoreboard')?'SETUP VIEW':'BRACKET VIEW';
 $('#confettiBtn').addEventListener('click',celebrate);
 function notify(text){const t=$('#toast');t.textContent=text;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2300);}
 function celebrate(){const layer=$('#confettiLayer');const colors=['#e6c779','#74a7ff','#6fddb8','#f4f6ff'];for(let i=0;i<72;i++){const p=document.createElement('i');p.className='confetti';p.style.left=`${Math.random()*100}%`;p.style.background=colors[i%colors.length];p.style.animationDelay=`${Math.random()*.7}s`;layer.appendChild(p);setTimeout(()=>p.remove(),3300);}}
