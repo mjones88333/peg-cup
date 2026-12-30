@@ -2,7 +2,8 @@ const STORAGE_KEY = 'peg-cup-state-v1';
 const stageNames = ['ROUND OF 16', 'QUARTER-FINALS', 'SEMI-FINALS', 'THE FINAL'];
 const $ = (s) => document.querySelector(s);
 const state = loadState();
-let proposedDraw = null;
+let activeDraw = null;
+let drawAnimating = false;
 let toastTimer;
 
 function loadState(){
@@ -15,11 +16,11 @@ function loadState(){
       const redrawn=[];
       for(const m of first.filter(x=>x.reentry))for(const name of [m.a,m.b])if(name&&primaryNames.has(name))redrawn.push(name);
       const bye=first.find(m=>m.reentry||(m.a&&!m.b)||(!m.a&&m.b)),byeName=bye?[bye.a,bye.b].find(n=>n&&!primaryNames.has(n))||null:null;
-      const n=saved.players.length,filled=first.filter(m=>m.a&&m.b&&!m.reentry);
+      const n=saved.players.length,totalLoserPlaces=Math.min(16-n,Math.floor(n/2)),filled=first.filter(m=>m.a&&m.b&&!m.reentry);
       first.splice(0,first.length,...Array.from({length:8},(_,i)=>filled[i]||{a:null,b:null,winner:null,sa:null,sb:null}));
       const byeIndex=Math.floor(n/2);
-      if(n%2&&byeName)first[byeIndex]={a:byeName,b:null,winner:null,sa:null,sb:null,reentry:true,loserPlaceholders:[1]};
-      let slot=n%2?2:1;for(let i=0;i<16-n-(n%2);i++){
+      if(n%2&&byeName&&totalLoserPlaces)first[byeIndex]={a:byeName,b:null,winner:null,sa:null,sb:null,reentry:true,loserPlaceholders:[1]};
+      let slot=n%2?2:1;for(let i=0;i<totalLoserPlaces-(n%2);i++){
         const matchIndex=n%2?byeIndex+1+Math.floor(i/2):Math.floor(n/2)+Math.floor(i/2);
         const m=first[matchIndex];m.reentry=true;m.loserPlaceholders=m.loserPlaceholders||[];m.loserPlaceholders.push(slot++);
       }
@@ -37,6 +38,7 @@ function loadState(){
       }
       syncRounds(saved.rounds);
     }
+    if(saved.drawn&&saved.rounds&&!saved.drawSession)saved.drawSession={remaining:[],pairNo:Math.floor(saved.players.length/2),waitingScore:null,done:true,oddPending:false};
     return saved;
   } catch { return {players:[],drawn:false,rounds:null,losersRedrawn:false,champion:null}; }
 }
@@ -47,22 +49,32 @@ function firstRoundLosers(){return (state.rounds?.[0]||[]).filter(m=>!m.reentry&
 function render(){
   $('#playerCount').textContent=state.players.length;
   $('#headerStatus').textContent=state.drawn?'TOURNAMENT IN PLAY':'REGISTRATION OPEN';
-  $('#drawBtn').disabled=state.players.length<2||state.drawn;
+  const ds=state.drawSession;
+  $('#drawBtn').disabled=state.players.length<2||(state.drawn&&(!ds||ds.done||ds.waitingScore!==null));
+  if(!state.drawn)$('#drawBtn').innerHTML='<span>✦</span> DRAW THE FIRST MATCH <span class="btn-arrow">↗</span>';
+  else if(ds&&!ds.done)$('#drawBtn').innerHTML='<span>◉</span> '+(ds.oddPending?'DRAW THE WAITING PLAYER':'DRAW MATCH '+String(ds.pairNo+1).padStart(2,'0'))+' <span class="btn-arrow">↗</span>';
+  else $('#drawBtn').innerHTML='<span>✦</span> FIRST ROUND DRAWN <span class="btn-arrow">✓</span>';
   $('#playerName').disabled=state.drawn||state.players.length>=16;
   $('#playerForm button').disabled=state.drawn||state.players.length>=16;
   $('#registrationHint').textContent=state.drawn?'DRAW LOCKED':state.players.length<2?'ADD AT LEAST 2 TO DRAW':`${16-state.players.length} PLACES REMAINING`;
   $('#playerList').innerHTML=state.players.length?state.players.map((name,i)=>`<div class="player-row"><span class="player-num">${String(i+1).padStart(2,'0')}</span><span class="player-name">${escapeHtml(name)}</span>${state.drawn?'':`<button class="remove-player" data-remove="${i}" aria-label="Remove ${escapeHtml(name)}">×</button>`}</div>`).join(''):'<div class="empty-roster">No names on the team sheet yet.</div>';
+  const potNames=state.drawSession?(state.drawSession.done?[]:state.drawSession.remaining):state.players;
+  $('#potPreview').innerHTML=potNames.length?'<div class="pot-bowl-preview">'+potNames.map((name,i)=>'<span class="pot-ball-preview" style="--ball-index:'+i+'" title="'+escapeHtml(name)+'">'+escapeHtml(name.slice(0,1).toUpperCase())+'</span>').join('')+'<div class="pot-lip"></div><small>'+potNames.length+' BALL'+(potNames.length===1?'':'S')+' LEFT IN THE POT</small></div>':'<div class="pot-empty">'+(state.players.length?'The pot is empty.':'Add names to fill the draw pot.')+'</div>';
   $('#emptyState').classList.toggle('hidden',state.drawn);$('#bracketWrap').classList.toggle('hidden',!state.drawn);
   if(state.drawn)renderBracket($('#bracketWrap'),state.rounds,'main');
   const pending=state.rounds?.[0]?.some(m=>m.loserPlaceholder||m.loserPlaceholders?.length);
   const candidates=firstRoundLosers().filter(name=>!(state.drawnLosers||[]).includes(name));
-  const show=state.drawn&&pending;
+  const show=state.drawn&&(pending||(!state.drawSession?.done&&candidates.length>0));
+  const activeReentry=(state.rounds?.[0]||[]).some(m=>m.reentry&&m.a&&m.b&&!m.winner);
+  const nextLoserMatch=(state.rounds?.[0]||[]).find(m=>m.loserPlaceholders?.length||m.loserPlaceholder);
+  const loserPicksNeeded=nextLoserMatch?(nextLoserMatch.a||nextLoserMatch.b?1:(nextLoserMatch.loserPlaceholders||[nextLoserMatch.loserPlaceholder]).length):0;
+  const chanceReady=!!(state.drawSession?.done&&!activeReentry&&candidates.length>=loserPicksNeeded&&loserPicksNeeded);
   $('#secondChanceSection').classList.toggle('hidden',!show);
-  $('#redrawBtn').classList.toggle('hidden',!pending||!candidates.length);
-  $('#redrawBtn').disabled=!candidates.length;
-  $('#redrawBtn').innerHTML=`◉ &nbsp; DRAW NEXT LOSER FROM THE POT${candidates.length?` (${candidates.length} READY)`:''} <span>↗</span>`;
+  $('#redrawBtn').classList.toggle('hidden',!pending);
+  $('#redrawBtn').disabled=!chanceReady;
+  $('#redrawBtn').innerHTML='◉ &nbsp; '+(loserPicksNeeded>1?'DRAW NEXT TWO LOSERS':'DRAW NEXT LOSER')+' FROM THE POT'+(candidates.length?' ('+candidates.length+' READY)':'')+' <span>↗</span>';
   $('#loserBracket').classList.toggle('hidden',!show);
-  if(show)$('#loserBracket').innerHTML=`<div class="loser-pool"><div class="pool-heading"><span>LOSERS IN THE POT</span><small>${candidates.length} READY TO DRAW</small></div><div class="pool-balls">${candidates.length?candidates.map((name,i)=>`<div class="pool-ball"><span class="ball-number">${String(i+1).padStart(2,'0')}</span><b>${escapeHtml(name)}</b><span>READY</span></div>`).join(''):'<div class="pool-empty">Losers appear here as first-round scores are saved.</div>'}</div><p class="pool-help">Each pick fills the next numbered LOSER place in the bracket.</p></div>`;
+  if(show)$('#loserBracket').innerHTML='<div class="loser-pool"><div class="pool-heading"><span>LOSERS IN THE POT</span><small>'+candidates.length+' READY TO DRAW</small></div><div class="pool-balls">'+(candidates.length?candidates.map((name,i)=>'<div class="pool-ball"><span class="ball-number">'+String(i+1).padStart(2,'0')+'</span><b>'+escapeHtml(name)+'</b><span>READY</span></div>').join(''):'<div class="pool-empty">Losers appear here as first-round scores are saved.</div>')+'</div><p class="pool-help">'+(activeReentry?'Finish the current loser match before drawing the next pairing.':loserPicksNeeded>1?'Draw two loser balls to make this matchup.':'Draw the next loser to make this matchup.')+'</p></div>';
   $('#finalBanner').classList.toggle('hidden',!state.champion);if(state.champion)$('#championName').textContent=state.champion.toUpperCase();
   $('#viewModeBtn').innerHTML=document.body.classList.contains('scoreboard')?'⊞ <span>BRACKET VIEW</span>':'⛶ <span>TV SCOREBOARD</span>';
 }
@@ -84,7 +96,7 @@ function makeInitialDraw(order){
   const rounds=[matches,...[4,2,1].map(n=>Array.from({length:n},()=>({a:null,b:null,winner:null,sa:null,sb:null})))];
   syncRounds(rounds);return rounds;
 }
-$('#drawBtn').addEventListener('click',()=>{const order=shuffle(state.players);proposedDraw=makeInitialDraw(order);showDraw(order,proposedDraw[0]);});
+$('#drawBtn').addEventListener('click',()=>{if(!state.drawn){state.drawn=true;state.reentryV3=true;state.rounds=blankRounds();state.drawnLosers=[];state.champion=null;state.drawSession={remaining:shuffle(state.players),pairNo:0,waitingScore:null,done:false,oddPending:false};save();}openBallDraw('main');});
 function showDraw(order,matches){
   const dialog=$('#drawDialog');dialog.dataset.mode='pot';
   $('#dialogKicker').textContent='DRAW FROM THE POT';$('#dialogTitle').textContent='THE BALLS ARE OUT';
@@ -94,8 +106,49 @@ function showDraw(order,matches){
   matches.forEach((m,i)=>{const placeholders=m.loserPlaceholders||[];if(m.a&&m.b)results.push(`<div class="draw-result"><span>${escapeHtml(m.a)} <i>vs</i> ${escapeHtml(m.b)}</span><span>${String(i+1).padStart(2,'0')}</span></div>`);else if(m.a&&placeholders.length)results.push(`<div class="draw-result"><span>${escapeHtml(m.a)} <i>vs</i> LOSER ${placeholders.join(' / ')}</span><span>${String(i+1).padStart(2,'0')}</span></div>`);else if(placeholders.length)results.push(`<div class="draw-result"><span>${placeholders.map(n=>`LOSER ${n}`).join(' <i>vs</i> ')}</span><span>${String(i+1).padStart(2,'0')}</span></div>`);});
   $('#drawResults').innerHTML=results.join('');$('#confirmDraw').classList.remove('hidden');dialog.showModal();
 }
-$('#closeDraw').addEventListener('click',()=>$('#drawDialog').close());
-$('#confirmDraw').addEventListener('click',()=>{if(!proposedDraw)return;state.rounds=proposedDraw;state.drawn=true;state.champion=null;state.losersRedrawn=false;state.drawnLosers=[];state.reentryV3=true;proposedDraw=null;$('#drawDialog').close();save();notify('The first round is locked in.');});
+function blankRounds(){return [Array.from({length:8},()=>({a:null,b:null,winner:null,sa:null,sb:null,pendingA:true})),...[4,2,1].map(n=>Array.from({length:n},()=>({a:null,b:null,winner:null,sa:null,sb:null})))];}
+function finishPrimaryDraw(byeName){
+  const n=state.players.length,matches=state.rounds[0],pairCount=Math.floor(n/2),totalLoserPlaces=Math.min(16-n,pairCount);let slot=1;
+  if(n%2&&byeName)matches[pairCount]={a:byeName,b:null,winner:null,sa:null,sb:null,reentry:true,loserPlaceholders:[slot++]};
+  for(let i=0;i<totalLoserPlaces-(n%2);i++){const index=n%2?pairCount+1+Math.floor(i/2):pairCount+Math.floor(i/2),m=matches[index];m.pendingA=false;m.pendingB=false;m.reentry=true;m.loserPlaceholders=m.loserPlaceholders||[];m.loserPlaceholders.push(slot++);}
+  state.drawSession.done=true;state.drawSession.oddPending=false;state.drawSession.remaining=[];syncRounds(state.rounds);
+}
+function openBallDraw(kind){
+  if(kind==='main'){const ds=state.drawSession;activeDraw={kind:'main',required:ds.oddPending?1:2,selected:[],available:[...ds.remaining],matchIndex:ds.pairNo};}
+  else{
+    const match=state.rounds[0].find(m=>m.loserPlaceholders?.length||m.loserPlaceholder);if(!match)return notify('There are no open loser places.');
+    const slots=match.loserPlaceholders||[match.loserPlaceholder],required=(match.a||match.b)?1:slots.length;
+    activeDraw={kind:'chance',required,selected:[],available:shuffle(firstRoundLosers().filter(name=>!(state.drawnLosers||[]).includes(name))),matchIndex:state.rounds[0].indexOf(match)};
+  }
+  $('#dialogKicker').textContent=kind==='main'?'THE OPENING DRAW':'THE SECOND CHANCE DRAW';$('#dialogTitle').textContent='DRAW A BALL';$('#dialogText').textContent='A hand reaches into the pot and opens a name.';$('#drawResults').innerHTML='';
+  $('#dialogVisual').innerHTML='<div class="pick-scene"><div class="pick-balls"><i>✦</i><i>✦</i><i>✦</i><i>✦</i><i>✦</i><i>✦</i></div><div class="pick-pot"><span class="pot-rim"></span></div><div class="pick-hand"><svg viewBox="0 0 80 100" aria-hidden="true"><path d="M26 94c-8-3-12-11-13-21L8 50c-1-5 6-8 9-3l6 13-4-35c-1-7 9-8 10-1l4 25-1-38c0-8 11-8 11 0l1 38 3-30c1-7 11-6 10 2l-1 32 5-20c2-7 12-4 10 3l-7 36c-2 13-11 22-25 24z"/></svg></div><div class="reveal-ball"><span class="reveal-name">?</span></div></div>';
+  $('#dialogVisual').classList.remove('picking','revealed');
+  $('#confirmDraw').disabled=false;$('#confirmDraw').textContent='DRAW A BALL  ↗';$('#drawDialog').showModal();
+}
+function commitDrawPick(){
+  const d=activeDraw,names=d.selected;
+  if(d.kind==='main'){
+    const ds=state.drawSession,m=state.rounds[0][d.matchIndex];
+    if(ds.oddPending)finishPrimaryDraw(names[0]);else{m.a=names[0];m.b=names[1];m.pendingA=false;m.pendingB=false;ds.waitingScore=d.matchIndex;ds.remaining=ds.remaining.filter(name=>!names.includes(name));syncRounds(state.rounds);}
+  }else{
+    const m=state.rounds[0][d.matchIndex],slots=m.loserPlaceholders||[m.loserPlaceholder],hadPlayer=!!(m.a||m.b);slots.splice(0,d.required);m.loserPlaceholders=slots;delete m.loserPlaceholder;
+    if(m.a&&!m.b)m.b=names[0];else if(!m.a&&d.required===1)m.a=names[0];else{m.a=names[0];m.b=names[1];}
+    m.reentry=true;m.winner=null;m.sa=null;m.sb=null;if(!hadPlayer&&d.required===1&&!slots.length)m.winner=names[0];state.drawnLosers=[...(state.drawnLosers||[]),...names];syncRounds(state.rounds);
+  }
+  state.champion=null;save();$('#dialogTitle').textContent='MATCHUP DRAWN';$('#dialogText').textContent=names.join('  vs  ');$('#drawResults').innerHTML='<div class="draw-result"><span>'+names.map(escapeHtml).join(' <i>vs</i> ')+'</span><span>READY</span></div>';$('#confirmDraw').disabled=false;$('#confirmDraw').textContent='RETURN TO BRACKET  ↗';d.complete=true;
+}
+$('#closeDraw').addEventListener('click',()=>{if(drawAnimating)return;$('#drawDialog').close();activeDraw=null;});
+$('#drawDialog').addEventListener('cancel',e=>{if(drawAnimating)e.preventDefault();else activeDraw=null;});
+$('#confirmDraw').addEventListener('click',async()=>{
+  if(!activeDraw||drawAnimating)return;
+  if(activeDraw.complete){$('#drawDialog').close();activeDraw=null;return;}
+  const name=activeDraw.available.shift();if(!name)return notify('There are no names left in this pot.');
+  drawAnimating=true;$('#confirmDraw').disabled=true;$('#dialogVisual').classList.remove('revealed');$('#dialogVisual').classList.add('picking');
+  await new Promise(resolve=>setTimeout(resolve,950));
+  activeDraw.selected.push(name);$('#dialogVisual').classList.remove('picking');$('#dialogVisual').classList.add('revealed');$('.reveal-name').textContent=name;drawAnimating=false;
+  if(activeDraw.selected.length<activeDraw.required){$('#dialogText').textContent=name+' — now draw the next ball.';$('#confirmDraw').disabled=false;$('#confirmDraw').textContent='DRAW SECOND BALL  ↗';return;}
+  commitDrawPick();
+});
 
 function syncRounds(rounds){
   for(let r=1;r<rounds.length;r++)for(let i=0;i<rounds[r].length;i++){
@@ -119,11 +172,12 @@ function renderBracket(root,rounds,kind){
 function matchCard(m,kind,r,i){
   const placeholders=m.loserPlaceholders||(m.loserPlaceholder?[m.loserPlaceholder]:[]),pending=!!m.pendingA||!!m.pendingB;
   const placeholder=placeholders.length;
-  const status=m.winner?'FINAL':placeholder?'DRAW PENDING':pending?'AWAITING DRAW':m.a&&m.b?'UP NEXT':m.a||m.b?'WAITING':'VACANT';
+  const openingWait=kind==='main'&&r===0&&state.drawSession&&!state.drawSession.done&&!m.a&&!m.b;
+  const status=m.winner?'FINAL':placeholder?'DRAW PENDING':openingWait?'NEXT DRAW':pending?'AWAITING DRAW':m.a&&m.b?'UP NEXT':m.a||m.b?'WAITING':'VACANT';
   const placeholderSlots=placeholders.map(n=>`<div class="match-player empty"><span class="name">LOSER ${n}</span><span class="score">?</span></div>`).join('');
   const players=`${m.a?playerSlot(m.a,m,0):placeholder?placeholderSlots:playerSlot(null,m,0)}${m.a&&m.b?playerSlot(m.b,m,1):m.a?placeholderSlots:placeholder?'':playerSlot(m.b,m,1)}`;
   const scoreFields=m.a&&m.b?`<form class="inline-score" data-match="${kind},${r},${i}"><label class="sr-only">${escapeHtml(m.a)} score</label><input type="number" min="0" max="999" inputmode="numeric" placeholder="0" value="${m.sa??''}" data-side="a"><span>:</span><label class="sr-only">${escapeHtml(m.b)} score</label><input type="number" min="0" max="999" inputmode="numeric" placeholder="0" value="${m.sb??''}" data-side="b"><button type="submit">SAVE</button></form>`:'';
-  return `<div class="match-card ${placeholder||pending||(!m.a&&!m.b)?'pending':''}"><div class="match-meta"><span>MATCH ${String(i+1).padStart(2,'0')}</span><span>${status}</span></div><div class="match-players">${players}</div>${scoreFields}${m.winner?`<div class="match-note">${escapeHtml(m.winner)} ADVANCES</div>`:placeholder?'<div class="match-note">LOSER POT DRAW WILL FILL THESE PLACES</div>':pending?'<div class="match-note">WAITING FOR LOSER POT DRAW</div>':!m.a&&!m.b?'<div class="match-note">NO PLAYER DRAWN</div>':''}</div>`;
+  return `<div class="match-card ${placeholder||pending||(!m.a&&!m.b)?'pending':''}"><div class="match-meta"><span>MATCH ${String(i+1).padStart(2,'0')}</span><span>${status}</span></div><div class="match-players">${players}</div>${scoreFields}${m.winner?`<div class="match-note">${escapeHtml(m.winner)} ADVANCES</div>`:placeholder?'<div class="match-note">LOSER POT DRAW WILL FILL THESE PLACES</div>':openingWait?'<div class="match-note">WAITING FOR BALLS FROM THE POT</div>':pending?'<div class="match-note">WAITING FOR LOSER POT DRAW</div>':!m.a&&!m.b?'<div class="match-note">NO PLAYER DRAWN</div>':''}</div>`;
 }
 function playerSlot(name,m,index){if(!name)return '<div class="match-player empty"><span class="name">TBD</span><span class="score">–</span></div>';const winner=m.winner===name;return `<div class="match-player ${winner?'winner':''}"><span class="name">${escapeHtml(name)}</span><span class="score">${m.sa===null?'':index===0?m.sa:m.sb}</span>${winner?'<span>✦</span>':''}</div>`;}
 
@@ -132,9 +186,11 @@ document.body.addEventListener('submit',e=>{
   const [kind,rs,is]=form.dataset.match.split(','),r=Number(rs),i=Number(is),rounds=kind==='main'?state.rounds:null,m=rounds?.[r]?.[i];if(!m?.a||!m?.b)return;
   const a=Number(form.querySelector('[data-side="a"]').value),b=Number(form.querySelector('[data-side="b"]').value);
   if(!form.querySelector('[data-side="a"]').value||!form.querySelector('[data-side="b"]').value||a<0||b<0)return notify('Enter both scores as zero or more.');if(a===b)return notify('A match needs a winner. Enter the deciding score.');
-  m.sa=a;m.sb=b;m.winner=a>b?m.a:m.b;syncRounds(rounds);const final=rounds.at(-1)?.[0];state.champion=final?.a&&final?.b&&final.winner?final.winner:null;save();if(state.champion)celebrate();
+  m.sa=a;m.sb=b;m.winner=a>b?m.a:m.b;
+  const ds=state.drawSession;if(r===0&&ds&&!ds.done&&ds.waitingScore===i){ds.waitingScore=null;ds.pairNo++;if(ds.pairNo>=Math.floor(state.players.length/2)){if(state.players.length%2)ds.oddPending=true;else finishPrimaryDraw();}}
+  syncRounds(rounds);const final=rounds.at(-1)?.[0];state.champion=final?.a&&final?.b&&final.winner?final.winner:null;save();if(state.champion)celebrate();
 });
-$('#redrawBtn').addEventListener('click',()=>{
+$('#redrawBtn').addEventListener('click',()=>{openBallDraw('chance');return;
   const losers=shuffle(firstRoundLosers().filter(name=>!(state.drawnLosers||[]).includes(name)));if(!losers.length)return notify('Score a first-round match to put a loser in the pot.');
   const next=state.rounds[0].find(m=>m.loserPlaceholders?.length||m.loserPlaceholder);if(!next)return notify('There are no open loser places.');
   const winner=losers[0],slots=next.loserPlaceholders||[next.loserPlaceholder];slots.shift();next.loserPlaceholders=slots;delete next.loserPlaceholder;

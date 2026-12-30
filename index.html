@@ -51,10 +51,11 @@
 
       <article class="panel draw-panel">
         <div class="panel-head"><div><span class="section-kicker">ROUND OF 16 / FIRST ROUND</span><h3>MAKE THE <em>DRAW</em></h3></div><span class="draw-emblem">✦</span></div>
-        <p class="draw-intro">Put every name in the pot and draw the opening clashes one by one.</p>
+        <p class="draw-intro">Each name becomes a ball. Draw two, play the match, then draw the next pair.</p>
         <div class="draw-options" role="group" aria-label="Draw style"><div class="draw-mode selected"><span class="mode-icon">◉</span><span><b>DRAW FROM THE POT</b><small>Pick names one by one</small></span><span class="mode-check">✓</span></div></div>
+        <div id="potPreview" class="pot-preview" aria-label="Names in the draw pot"></div>
         <button id="drawBtn" class="primary-btn" disabled><span>✦</span> DRAW THE FIRST ROUND <span class="btn-arrow">↗</span></button>
-        <div class="draw-foot"><span>RANDOMIZED MATCHUPS</span><span>LOSER DRAW FILLS ODD PLAYER</span></div>
+        <div class="draw-foot"><span>ONE MATCH AT A TIME</span><span>SCORE IT TO DRAW THE NEXT</span></div>
       </article>
     </section>
 
@@ -65,9 +66,9 @@
     </section>
 
     <section id="secondChanceSection" class="second-chance hidden">
-      <div class="bracket-title-row"><div><span class="section-kicker">THE LAST CHANCE SALOON</span><h2>SECOND <em>CHANCE</em></h2></div><span class="chance-chip">ONE LOSER BALL · ONE EXTRA SHOT</span></div>
-      <p class="chance-intro">As first-round scores are saved, each losing player joins the pot below. Draw losers one by one to fill every open Round of 16 place.</p>
-      <button id="redrawBtn" class="secondary-btn">◉ &nbsp; DRAW ONE LOSER FROM THE POT <span>↗</span></button>
+      <div class="bracket-title-row"><div><span class="section-kicker">THE LAST CHANCE SALOON</span><h2>SECOND <em>CHANCE</em></h2></div><span class="chance-chip">LOSER BALL DRAW</span></div>
+      <p class="chance-intro">Losing players join the pot as their scores are saved. Draw the next matchup’s balls, play it, then move to the next open place.</p>
+      <button id="redrawBtn" class="secondary-btn">◉ &nbsp; DRAW LOSER BALLS <span>↗</span></button>
       <div id="loserBracket" class="bracket-wrap hidden"></div>
     </section>
 
@@ -75,9 +76,9 @@
 
     <footer><div class="footer-brand">PEG<span>CUP</span></div><span>NEW YEAR’S EVE INVITATIONAL · DROP YOUR PEG. CLAIM YOUR GLORY.</span><span>GOOD LUCK. YOU’LL NEED IT.</span></footer>
   </main>
-  <dialog id="drawDialog" class="draw-dialog"><button class="dialog-close" id="closeDraw" aria-label="Close">×</button><span class="section-kicker" id="dialogKicker">THE OPENING DRAW</span><div class="dialog-visual" id="dialogVisual"><div class="mini-wheel">✦</div></div><h2 id="dialogTitle">DRAWING MATCHUPS</h2><p id="dialogText">The balls are rolling...</p><div id="drawResults" class="draw-results"></div><button id="confirmDraw" class="primary-btn hidden">LOCK IN THE DRAW <span>↗</span></button></dialog>
+  <dialog id="drawDialog" class="draw-dialog"><button class="dialog-close" id="closeDraw" aria-label="Close">×</button><span class="section-kicker" id="dialogKicker">DRAW FROM THE POT</span><div class="dialog-visual" id="dialogVisual"></div><h2 id="dialogTitle">DRAW A BALL</h2><p id="dialogText">The hand reaches into the pot.</p><div id="drawResults" class="draw-results"></div><button id="confirmDraw" class="primary-btn">DRAW A BALL <span>↗</span></button></dialog>
   <div id="toast" class="toast" role="status"></div>
   <div id="confettiLayer" aria-hidden="true"></div>
-  <script src="app.js?v=20261230-5"></script>
+  <script src="app.js?v=20261230-6"></script>
 </body>
 </html>
