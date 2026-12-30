@@ -202,7 +202,7 @@ document.body.addEventListener('submit',e=>{
 $('#redrawBtn').addEventListener('click',()=>{if(openBallDraw('chance'))spinWheel();});
 $('#resetBtn').addEventListener('click',()=>{if(!confirm('Reset this tournament and clear its saved players and scores?'))return;localStorage.removeItem(STORAGE_KEY);location.reload();});
 $('#fullscreenBtn').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{notify('Use your browser menu to enter fullscreen.');}});
-  $('#viewModeBtn').textContent=document.body.classList.contains('scoreboard')?'SETUP VIEW':'BRACKET VIEW';
+$('#viewModeBtn').addEventListener('click',()=>{document.body.classList.toggle('scoreboard');$('#viewModeBtn').textContent=document.body.classList.contains('scoreboard')?'SETUP VIEW':'BRACKET VIEW';window.scrollTo({top:0,behavior:'smooth'});});
 $('#confettiBtn').addEventListener('click',celebrate);
 function notify(text){const t=$('#toast');t.textContent=text;t.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),2300);}
 function celebrate(){const layer=$('#confettiLayer');const colors=['#e6c779','#74a7ff','#6fddb8','#f4f6ff'];for(let i=0;i<72;i++){const p=document.createElement('i');p.className='confetti';p.style.left=`${Math.random()*100}%`;p.style.background=colors[i%colors.length];p.style.animationDelay=`${Math.random()*.7}s`;layer.appendChild(p);setTimeout(()=>p.remove(),3300);}}
