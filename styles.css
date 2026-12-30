@@ -79,3 +79,8 @@ body.scoreboard .inline-score input{width:42px;height:34px;padding:3px 5px;font-
 body.scoreboard .inline-score button{min-height:34px;padding:7px 10px;font-size:10px;letter-spacing:.08em}
 body.scoreboard .inline-score>span{font-size:16px;font-weight:800}
 body.scoreboard .match-card{padding:6px}
+/* Reduce score-form height in dense TV brackets; keep a scroll fallback on short viewports. */
+body.scoreboard .cup-match:has(.inline-score) .match-player{min-height:27px;padding:4px 6px}
+body.scoreboard .cup-match:has(.inline-score) .inline-score{margin-top:4px;gap:5px}
+body.scoreboard .cup-match:has(.inline-score) .inline-score input,body.scoreboard .cup-match:has(.inline-score) .inline-score button{height:30px;min-height:30px}
+@media(max-height:900px){body.scoreboard{overflow:auto}body.scoreboard main{height:auto;min-height:calc(100vh - 64px);overflow:visible}body.scoreboard #bracketSection{height:auto;min-height:calc(100vh - 64px);overflow:visible}body.scoreboard #bracketWrap{flex:none;overflow:visible}body.scoreboard .cup-bracket{height:auto;min-height:calc(100vh - 150px)} }
