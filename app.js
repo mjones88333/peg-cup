@@ -99,7 +99,7 @@ function makeInitialDraw(order){
   const rounds=[matches,...[4,2,1].map(n=>Array.from({length:n},()=>({a:null,b:null,winner:null,sa:null,sb:null})))];
   syncRounds(rounds);return rounds;
 }
-$('#drawBtn').addEventListener('click',()=>{if(!state.drawn){state.drawn=true;state.reentryV3=true;state.rounds=blankRounds();state.drawnLosers=[];state.champion=null;state.drawSession={remaining:shuffle(state.players),pairNo:0,waitingScore:null,done:false,oddPending:false};save();}openBallDraw('main');});
+$('#drawBtn').addEventListener('click',()=>{if(activeDraw&&!activeDraw.complete){spinWheel();return;}if(!state.drawn){state.drawn=true;state.reentryV3=true;state.rounds=blankRounds();state.drawnLosers=[];state.champion=null;state.drawSession={remaining:shuffle(state.players),pairNo:0,waitingScore:null,done:false,oddPending:false};save();}if(openBallDraw('main'))spinWheel();});
 function blankRounds(){return [Array.from({length:8},()=>({a:null,b:null,winner:null,sa:null,sb:null,pendingA:true})),...[4,2,1].map(n=>Array.from({length:n},()=>({a:null,b:null,winner:null,sa:null,sb:null})))];}
 function finishPrimaryDraw(byeName){
   const n=state.players.length,matches=state.rounds[0],pairCount=Math.floor(n/2),totalLoserPlaces=Math.min(16-n,pairCount);let slot=1;
@@ -113,14 +113,15 @@ function renderWheel(names){
   const root=$('#potPreview');if(!root)return;
   if(!names.length){root.innerHTML='<div class="wheel-empty"><div class="wheel-empty-mark">&#10022;</div><span>'+(state.players.length?'THE WHEEL IS CLEAR':'ADD PLAYERS TO FILL THE WHEEL')+'</span></div>';return;}
   const colors=['#133765','#172c59','#26366b','#193d68','#29234e','#1d4a73','#10264b','#334064'];const slice=360/names.length;let sectors='';
-  names.forEach((name,i)=>{const start=-90+i*slice,end=start+slice,mid=(start+end)/2,[x1,y1]=wheelPoint(184,start),[x2,y2]=wheelPoint(184,end),large=slice>180?1:0,[tx,ty]=wheelPoint(names.length>10?133:123,mid),path=names.length===1?'M210 210 L210 26 A184 184 0 1 1 210 394 A184 184 0 1 1 210 26 Z':'M210 210 L'+x1.toFixed(2)+' '+y1.toFixed(2)+' A184 184 0 '+large+' 1 '+x2.toFixed(2)+' '+y2.toFixed(2)+' Z';let tangent=names.length<=4?0:mid+90;while(tangent<0)tangent+=360;while(tangent>=360)tangent-=360;if(names.length>4&&tangent>90&&tangent<270)tangent+=180;const font=names.length>12?7:names.length>8?8:names.length>4?9:11,arc=Math.max(30,Math.min(88,(slice*Math.PI/180)*(names.length>10?133:123)-8)),short=escapeHtml(name.length>16?name.slice(0,15)+'...':name);const [sx,sy]=wheelPoint(163,mid);
-    sectors+='<path d="'+path+'" fill="'+colors[i%colors.length]+'" stroke="#9cb8ed" stroke-opacity=".45" stroke-width="1.2"/><polygon points="'+wheelStar(sx,sy,4)+'" fill="'+(i%4===0?'#f1d58b':'#d9e6ff')+'" fill-opacity=".8"/><text class="wheel-name" x="'+tx.toFixed(2)+'" y="'+ty.toFixed(2)+'" text-anchor="middle" dominant-baseline="middle" transform="rotate('+tangent.toFixed(1)+' '+tx.toFixed(2)+' '+ty.toFixed(2)+')" font-size="'+font+'" '+(names.length>8?'textLength="'+arc.toFixed(1)+'" lengthAdjust="spacingAndGlyphs"':'')+'>'+short+'</text>';});
+  names.forEach((name,i)=>{const start=-90+i*slice,end=start+slice,mid=(start+end)/2,[x1,y1]=wheelPoint(184,start),[x2,y2]=wheelPoint(184,end),large=slice>180?1:0,[tx,ty]=wheelPoint(names.length>10?133:123,mid),path=names.length===1?'M210 210 L210 26 A184 184 0 1 1 210 394 A184 184 0 1 1 210 26 Z':'M210 210 L'+x1.toFixed(2)+' '+y1.toFixed(2)+' A184 184 0 '+large+' 1 '+x2.toFixed(2)+' '+y2.toFixed(2)+' Z';let tangent=names.length<=4?0:mid;while(tangent<0)tangent+=360;while(tangent>=360)tangent-=360;if(names.length>4&&tangent>90&&tangent<270)tangent+=180;const font=names.length>12?7:names.length>8?8:names.length>4?9:11,arc=Math.max(30,Math.min(88,(slice*Math.PI/180)*(names.length>10?133:123)-8)),short=escapeHtml(name.length>16?name.slice(0,15)+'...':name);const [sx,sy]=wheelPoint(163,mid);
+    sectors+='<path d="'+path+'" fill="'+colors[i%colors.length]+'" stroke="#9cb8ed" stroke-opacity=".45" stroke-width="1.2"/><polygon points="'+wheelStar(sx,sy,4)+'" fill="'+(i%4===0?'#f1d58b':'#d9e6ff')+'" fill-opacity=".8"/><text class="wheel-name" x="'+tx.toFixed(2)+'" y="'+ty.toFixed(2)+'" text-anchor="middle" dominant-baseline="middle" transform="rotate('+tangent.toFixed(1)+' '+tx.toFixed(2)+' '+ty.toFixed(2)+')" font-size="'+font+'" '+(name.length>9?'textLength="'+arc.toFixed(1)+'" lengthAdjust="spacingAndGlyphs"':'')+'><title>'+escapeHtml(name)+'</title>'+short+'</text>';});
   root.innerHTML='<div class="wheel-wrap"><div class="wheel-pointer" aria-hidden="true"></div><svg id="nameWheel" viewBox="0 0 420 420" role="img" aria-label="Name draw wheel with '+names.length+' names"><circle cx="210" cy="210" r="202" fill="#08142c" stroke="#d9bd78" stroke-width="5"/><g id="wheelDisk" style="transform:rotate('+wheelRotation+'deg);transform-origin:210px 210px">'+sectors+'<circle cx="210" cy="210" r="31" fill="#08162e" stroke="#e1c87e" stroke-width="3"/><circle cx="210" cy="210" r="23" fill="#18345d" stroke="#88acdf" stroke-opacity=".55"/><text x="210" y="214" text-anchor="middle" font-size="15" fill="#f1d58b">&#10022;</text></g><circle cx="210" cy="210" r="195" fill="none" stroke="#f4df9e" stroke-opacity=".7" stroke-width="1"/></svg></div><small class="wheel-count">'+names.length+' NAME'+(names.length===1?'':'S')+' ON THE WHEEL</small>';
 }
 function renderDrawControls(){
   const root=$('#drawCeremony'),d=activeDraw;if(!root||!d)return;
   const picked=d.selected.map((name,i)=>'<span class="picked-name"><b>'+String(i+1).padStart(2,'0')+'</b>'+escapeHtml(name)+'</span>').join('');
-  root.innerHTML='<div class="wheel-selections">'+(picked||'<span class="draw-prompt">Spin to select the first player.</span>')+'</div><p class="draw-hint">'+(d.complete?'Matchup is on the bracket. Enter the score to continue.':d.selected.length?'Spin again for the opponent.':'The pointer selects the winner.')+'</p><button id="spinWheelBtn" class="primary-btn" '+(d.complete||!d.available.length?'disabled':'')+'>'+(d.complete?'MATCHUP ON BRACKET':d.selected.length?'SPIN FOR OPPONENT':'SPIN THE WHEEL')+' <span class="btn-arrow">&#8635;</span></button>';
+  root.innerHTML='<div class="wheel-selections">'+(picked||'<span class="draw-prompt">The pointer selects the winner.</span>')+'</div><p class="draw-hint">'+(d.complete?'Matchup is on the bracket. Enter the score to continue.':d.selected.length?'Spin again for the opponent.':'Spin for the first player.')+'</p>';
+  if(!d.complete){$('#drawBtn').disabled=drawAnimating||!d.available.length;$('#drawBtn').innerHTML='<span>&#8635;</span> '+(d.selected.length?'SPIN FOR OPPONENT':'SPIN FOR FIRST PLAYER')+' <span class="btn-arrow">&#8599;</span>'; }
 }
 function openBallDraw(kind){
   if(kind==='main'){const ds=state.drawSession;activeDraw={kind:'main',required:ds.oddPending?1:2,selected:[],available:[...ds.remaining],matchIndex:ds.pairNo};}
@@ -129,7 +130,7 @@ function openBallDraw(kind){
     const slots=match.loserPlaceholders||[match.loserPlaceholder],required=(match.a||match.b)?1:slots.length;
     activeDraw={kind:'chance',required,selected:[],available:shuffle(firstRoundLosers().filter(name=>!(state.drawnLosers||[]).includes(name))),matchIndex:state.rounds[0].indexOf(match)};
   }
-  $('#drawCeremony').classList.remove('hidden');renderWheel(activeDraw.available);renderDrawControls();$('#drawCeremony').scrollIntoView({behavior:'smooth',block:'nearest'});
+  $('#drawCeremony').classList.remove('hidden');renderWheel(activeDraw.available);renderDrawControls();$('#drawCeremony').scrollIntoView({behavior:'smooth',block:'nearest'});return true;
 }
 function commitDrawPick(){
   const d=activeDraw,names=d.selected;
@@ -143,15 +144,16 @@ function commitDrawPick(){
   }
   d.complete=true;state.champion=null;save();renderDrawControls();
 }
-$('#drawCeremony').addEventListener('click',async e=>{
-  if(!e.target.closest('#spinWheelBtn')||!activeDraw||drawAnimating||activeDraw.complete)return;
+async function spinWheel(){
+  if(!activeDraw||drawAnimating||activeDraw.complete)return;
   const names=activeDraw.available;if(!names.length)return notify('There are no names left on this wheel.');
   const index=Math.floor(Math.random()*names.length),slice=360/names.length,offset=(index+.5)*slice,current=((wheelRotation%360)+360)%360,delta=((360-(offset+current)%360)%360),target=wheelRotation+360*5+delta;
-  const disk=$('#wheelDisk');if(!disk)return;drawAnimating=true;$('#spinWheelBtn').disabled=true;disk.style.transition='transform 4.4s cubic-bezier(.08,.72,.12,1)';disk.style.transform='rotate('+target+'deg)';
+  const disk=$('#wheelDisk');if(!disk)return;drawAnimating=true;$('#drawBtn').disabled=true;disk.style.transition='transform 4.4s cubic-bezier(.08,.72,.12,1)';disk.style.transform='rotate('+target+'deg)';
   await new Promise(resolve=>setTimeout(resolve,4500));wheelRotation=target%360;const winner=names[index];activeDraw.available.splice(index,1);activeDraw.selected.push(winner);drawAnimating=false;
   renderWheel(activeDraw.available);renderDrawControls();
   if(activeDraw.selected.length>=activeDraw.required){await new Promise(resolve=>setTimeout(resolve,550));commitDrawPick();}
-});
+}
+
 
 function syncRounds(rounds){
   for(let r=1;r<rounds.length;r++)for(let i=0;i<rounds[r].length;i++){
@@ -193,7 +195,7 @@ document.body.addEventListener('submit',e=>{
   const ds=state.drawSession;if(r===0&&ds&&!ds.done&&ds.waitingScore===i){ds.waitingScore=null;ds.pairNo++;if(ds.pairNo>=Math.floor(state.players.length/2)){if(state.players.length%2)ds.oddPending=true;else finishPrimaryDraw();}}
   syncRounds(rounds);const final=rounds.at(-1)?.[0];state.champion=final?.a&&final?.b&&final.winner?final.winner:null;save();if(state.champion)celebrate();
 });
-$('#redrawBtn').addEventListener('click',()=>openBallDraw('chance'));
+$('#redrawBtn').addEventListener('click',()=>{if(openBallDraw('chance'))spinWheel();});
 $('#resetBtn').addEventListener('click',()=>{if(!confirm('Reset this tournament and clear its saved players and scores?'))return;localStorage.removeItem(STORAGE_KEY);location.reload();});
 $('#fullscreenBtn').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{notify('Use your browser menu to enter fullscreen.');}});
 $('#viewModeBtn').addEventListener('click',()=>{document.body.classList.toggle('scoreboard');$('#viewModeBtn').innerHTML=document.body.classList.contains('scoreboard')?'⊞ <span>BRACKET VIEW</span>':'⛶ <span>TV SCOREBOARD</span>';document.querySelector('#bracketSection').scrollIntoView({behavior:'smooth'});});
