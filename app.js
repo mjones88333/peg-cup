@@ -119,8 +119,12 @@ function renderWheel(names){
 }
 function renderDrawControls(){
   const root=$('#drawCeremony'),d=activeDraw;if(!root||!d)return;
-  const picked=d.selected.map((name,i)=>'<span class="picked-name"><b>'+String(i+1).padStart(2,'0')+'</b>'+escapeHtml(name)+'</span>').join('');
-  root.innerHTML='<div class="wheel-selections">'+(picked||'<span class="draw-prompt">The pointer selects the winner.</span>')+'</div><p class="draw-hint">'+(d.complete?'Matchup is on the bracket. Enter the score to continue.':d.selected.length?'Spin again for the opponent.':'Spin for the first player.')+'</p>';
+  let result='<div class="wheel-result waiting"><span>READY TO SPIN</span><strong>Choose a player</strong></div>';
+  if(d.selected.length){
+    if(d.complete){result='<div class="wheel-result complete"><span>MATCHUP SELECTED</span><div class="wheel-result-pair">'+d.selected.map(name=>'<strong>'+escapeHtml(name)+'</strong>').join('<i>VS</i>')+'</div></div>';}
+    else{const label=d.kind==='chance'?'LOSER '+d.selected.length+' SELECTED':'PLAYER '+d.selected.length+' SELECTED';result='<div class="wheel-result"><span>'+label+'</span><strong>'+escapeHtml(d.selected[d.selected.length-1])+'</strong></div>';}
+  }
+  root.innerHTML=result+'<p class="draw-hint">'+(d.complete?'Matchup is on the bracket. Enter the score to continue.':d.selected.length?'Spin again for the opponent.':'The main button spins the wheel.')+'</p>';
   if(!d.complete){$('#drawBtn').disabled=drawAnimating||!d.available.length;$('#drawBtn').innerHTML='<span>&#8635;</span> '+(d.selected.length?'SPIN FOR OPPONENT':'SPIN FOR FIRST PLAYER')+' <span class="btn-arrow">&#8599;</span>'; }
 }
 function openBallDraw(kind){
