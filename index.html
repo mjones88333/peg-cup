@@ -51,10 +51,10 @@
 
       <article class="panel draw-panel">
         <div class="panel-head"><div><span class="section-kicker">ROUND OF 16 / FIRST ROUND</span><h3>MAKE THE <em>DRAW</em></h3></div><span class="draw-emblem">✦</span></div>
-        <p class="draw-intro">Let fate decide the opening clashes. Pick a draw style and put the names in the hat.</p>
-        <div class="draw-options" role="group" aria-label="Draw style"><button class="draw-mode selected" data-mode="wheel"><span class="mode-icon">◉</span><span><b>SPIN THE WHEEL</b><small>Let the wheel pick the matchups</small></span><span class="mode-check">✓</span></button><button class="draw-mode" data-mode="pot"><span class="mode-icon">◉</span><span><b>DRAW FROM THE POT</b><small>Pick names one by one</small></span><span class="mode-check">✓</span></button></div>
+        <p class="draw-intro">Put every name in the pot and draw the opening clashes one by one.</p>
+        <div class="draw-options" role="group" aria-label="Draw style"><div class="draw-mode selected"><span class="mode-icon">◉</span><span><b>DRAW FROM THE POT</b><small>Pick names one by one</small></span><span class="mode-check">✓</span></div></div>
         <button id="drawBtn" class="primary-btn" disabled><span>✦</span> DRAW THE FIRST ROUND <span class="btn-arrow">↗</span></button>
-        <div class="draw-foot"><span>RANDOMIZED MATCHUPS</span><span>BYES ADVANCE AUTOMATICALLY</span></div>
+        <div class="draw-foot"><span>RANDOMIZED MATCHUPS</span><span>LOSER DRAW FILLS ODD PLAYER</span></div>
       </article>
     </section>
 
@@ -65,9 +65,9 @@
     </section>
 
     <section id="secondChanceSection" class="second-chance hidden">
-      <div class="bracket-title-row"><div><span class="section-kicker">THE LAST CHANCE SALOON</span><h2>SECOND <em>CHANCE</em></h2></div><span class="chance-chip">LOSER REDRAW · ONE EXTRA SHOT</span></div>
-      <p class="chance-intro">First-round losers get one more shot. Redraw all eligible players into new 1 v 1 matchups.</p>
-      <button id="redrawBtn" class="secondary-btn">◉ &nbsp; REDRAW THE LOSERS <span>↗</span></button>
+      <div class="bracket-title-row"><div><span class="section-kicker">THE LAST CHANCE SALOON</span><h2>SECOND <em>CHANCE</em></h2></div><span class="chance-chip">ONE LOSER BALL · ONE EXTRA SHOT</span></div>
+      <p class="chance-intro">After the first scores are in, draw one losing player from the pot to face the player waiting in the open slot.</p>
+      <button id="redrawBtn" class="secondary-btn">◉ &nbsp; DRAW ONE LOSER FROM THE POT <span>↗</span></button>
       <div id="loserBracket" class="bracket-wrap hidden"></div>
     </section>
 
@@ -78,6 +78,6 @@
   <dialog id="drawDialog" class="draw-dialog"><button class="dialog-close" id="closeDraw" aria-label="Close">×</button><span class="section-kicker" id="dialogKicker">THE OPENING DRAW</span><div class="dialog-visual" id="dialogVisual"><div class="mini-wheel">✦</div></div><h2 id="dialogTitle">DRAWING MATCHUPS</h2><p id="dialogText">The balls are rolling...</p><div id="drawResults" class="draw-results"></div><button id="confirmDraw" class="primary-btn hidden">LOCK IN THE DRAW <span>↗</span></button></dialog>
   <div id="toast" class="toast" role="status"></div>
   <div id="confettiLayer" aria-hidden="true"></div>
-  <script src="app.js?v=20261230-2"></script>
+  <script src="app.js?v=20261230-3"></script>
 </body>
 </html>
