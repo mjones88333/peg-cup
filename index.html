@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261230-8" />
+  <link rel="stylesheet" href="styles.css?v=20261230-9" />
 </head>
 <body>
   <div class="sky" aria-hidden="true"></div>
@@ -43,7 +43,7 @@
         <p class="draw-intro">Spin twice to choose each one-on-one matchup.</p>
         <div id="potPreview" class="pot-preview" aria-label="Names on the draw wheel"></div>
         <button id="drawBtn" class="primary-btn" disabled><span>&#10022;</span> DRAW THE FIRST MATCH <span class="btn-arrow">&#8599;</span></button>
-        <div id="drawCeremony" class="draw-ceremony hidden" aria-live="polite"></div>
+        <div id="drawCeremony" class="draw-ceremony draw-ceremony-idle" aria-live="polite"><div class="wheel-result waiting"><span>UP NEXT</span><strong>Spin to choose a player</strong></div><p class="draw-hint">Selected names appear here.</p></div>
       </article>
     </section>
 
@@ -62,6 +62,6 @@
 
   <div id="toast" class="toast" role="status"></div>
   <div id="confettiLayer" aria-hidden="true"></div>
-  <script src="app.js?v=20261230-21"></script>
+  <script src="app.js?v=20261230-22"></script>
 </body>
 </html>

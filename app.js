@@ -124,7 +124,7 @@ function renderDrawControls(){
     if(d.complete){result='<div class="wheel-result complete"><span>MATCHUP SELECTED</span><div class="wheel-result-pair">'+d.selected.map(name=>'<strong>'+escapeHtml(name)+'</strong>').join('<i>VS</i>')+'</div></div>';}
     else{const label=d.kind==='chance'?'LOSER '+d.selected.length+' SELECTED':'PLAYER '+d.selected.length+' SELECTED';result='<div class="wheel-result"><span>'+label+'</span><strong>'+escapeHtml(d.selected[d.selected.length-1])+'</strong></div>';}
   }
-  root.innerHTML=result+'<p class="draw-hint">'+(d.complete?'Matchup is on the bracket. Enter the score to continue.':d.selected.length?'Spin again for the opponent.':'The main button spins the wheel.')+'</p>';
+  root.classList.remove('draw-ceremony-idle');root.innerHTML=result+'<p class="draw-hint">'+(d.complete?'Matchup is on the bracket. Enter the score to continue.':d.selected.length?'Spin again for the opponent.':'The main button spins the wheel.')+'</p>';
   if(!d.complete){$('#drawBtn').disabled=drawAnimating||!d.available.length;$('#drawBtn').innerHTML='<span>&#8635;</span> '+(d.selected.length?'SPIN FOR OPPONENT':'SPIN FOR FIRST PLAYER')+' <span class="btn-arrow">&#8599;</span>'; }
 }
 function openBallDraw(kind){
@@ -134,7 +134,7 @@ function openBallDraw(kind){
     const slots=match.loserPlaceholders||[match.loserPlaceholder],required=(match.a||match.b)?1:slots.length;
     activeDraw={kind:'chance',required,selected:[],available:shuffle(firstRoundLosers().filter(name=>!(state.drawnLosers||[]).includes(name))),matchIndex:state.rounds[0].indexOf(match)};
   }
-  $('#drawCeremony').classList.remove('hidden');renderWheel(activeDraw.available);renderDrawControls();$('#drawPanel').scrollIntoView({behavior:'smooth',block:'start'});return true;
+  renderWheel(activeDraw.available);renderDrawControls();$('#drawPanel').scrollIntoView({behavior:'smooth',block:'nearest'});return true;
 }
 function commitDrawPick(){
   const d=activeDraw,names=d.selected;
