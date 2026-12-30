@@ -134,7 +134,7 @@ function openBallDraw(kind){
     const slots=match.loserPlaceholders||[match.loserPlaceholder],required=(match.a||match.b)?1:slots.length;
     activeDraw={kind:'chance',required,selected:[],available:shuffle(firstRoundLosers().filter(name=>!(state.drawnLosers||[]).includes(name))),matchIndex:state.rounds[0].indexOf(match)};
   }
-  $('#drawCeremony').classList.remove('hidden');renderWheel(activeDraw.available);renderDrawControls();$('#drawCeremony').scrollIntoView({behavior:'smooth',block:'nearest'});return true;
+  $('#drawCeremony').classList.remove('hidden');renderWheel(activeDraw.available);renderDrawControls();$('#drawPanel').scrollIntoView({behavior:'smooth',block:'start'});return true;
 }
 function commitDrawPick(){
   const d=activeDraw,names=d.selected;
