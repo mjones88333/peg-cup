@@ -75,9 +75,9 @@ function render(){
   $('#secondChanceSection').classList.toggle('hidden',!show);
   $('#redrawBtn').classList.toggle('hidden',!pending);
   $('#redrawBtn').disabled=!chanceReady;
-  $('#redrawBtn').innerHTML='◉ &nbsp; '+(loserPicksNeeded>1?'DRAW NEXT TWO LOSERS':'DRAW NEXT LOSER')+' FROM THE POT'+(candidates.length?' ('+candidates.length+' READY)':'')+' <span>↗</span>';
+  $('#redrawBtn').innerHTML='&#8635; &nbsp; '+(loserPicksNeeded>1?'SPIN FOR TWO LOSERS':'SPIN FOR NEXT LOSER')+(candidates.length?' ('+candidates.length+' READY)':'')+' <span>&#8599;</span>';
   $('#loserBracket').classList.toggle('hidden',!show);
-  if(show)$('#loserBracket').innerHTML='<div class="loser-pool"><div class="pool-heading"><span>LOSERS IN THE POT</span><small>'+candidates.length+' READY TO DRAW</small></div><div class="pool-balls">'+(candidates.length?candidates.map((name,i)=>'<div class="pool-ball"><span class="ball-number">'+String(i+1).padStart(2,'0')+'</span><b>'+escapeHtml(name)+'</b><span>READY</span></div>').join(''):'<div class="pool-empty">Losers appear here as first-round scores are saved.</div>')+'</div><p class="pool-help">'+(activeReentry?'Finish the current loser match before drawing the next pairing.':loserPicksNeeded>1?'Draw two loser balls to make this matchup.':'Draw the next loser to make this matchup.')+'</p></div>';
+  if(show)$('#loserBracket').innerHTML='<div class="loser-pool"><div class="pool-heading"><span>LOSERS ON THE WHEEL</span><small>'+candidates.length+' READY TO DRAW</small></div><div class="pool-balls">'+(candidates.length?candidates.map((name,i)=>'<div class="pool-ball"><span class="ball-number">'+String(i+1).padStart(2,'0')+'</span><b>'+escapeHtml(name)+'</b><span>READY</span></div>').join(''):'<div class="pool-empty">Losers appear here as first-round scores are saved.</div>')+'</div><p class="pool-help">'+(activeReentry?'Finish the current loser match before drawing the next pairing.':loserPicksNeeded>1?'Draw two loser balls to make this matchup.':'Draw the next loser to make this matchup.')+'</p></div>';
   $('#finalBanner').classList.toggle('hidden',!state.champion);if(state.champion)$('#championName').textContent=state.champion.toUpperCase();
   $('#viewModeBtn').innerHTML=document.body.classList.contains('scoreboard')?'⊞ <span>BRACKET VIEW</span>':'⛶ <span>TV SCOREBOARD</span>';
 }
@@ -180,7 +180,7 @@ function matchCard(m,kind,r,i){
   const placeholderSlots=placeholders.map(n=>`<div class="match-player empty"><span class="name">LOSER ${n}</span><span class="score">?</span></div>`).join('');
   const players=`${m.a?playerSlot(m.a,m,0):placeholder?placeholderSlots:playerSlot(null,m,0)}${m.a&&m.b?playerSlot(m.b,m,1):m.a?placeholderSlots:placeholder?'':playerSlot(m.b,m,1)}`;
   const scoreFields=m.a&&m.b?`<form class="inline-score" data-match="${kind},${r},${i}"><label class="sr-only">${escapeHtml(m.a)} score</label><input type="number" min="0" max="999" inputmode="numeric" placeholder="0" value="${m.sa??''}" data-side="a"><span>:</span><label class="sr-only">${escapeHtml(m.b)} score</label><input type="number" min="0" max="999" inputmode="numeric" placeholder="0" value="${m.sb??''}" data-side="b"><button type="submit">SAVE</button></form>`:'';
-  return `<div class="match-card ${placeholder||pending||(!m.a&&!m.b)?'pending':''}"><div class="match-meta"><span>MATCH ${String(i+1).padStart(2,'0')}</span><span>${status}</span></div><div class="match-players">${players}</div>${scoreFields}${m.winner?`<div class="match-note">${escapeHtml(m.winner)} ADVANCES</div>`:placeholder?'<div class="match-note">LOSER POT DRAW WILL FILL THESE PLACES</div>':openingWait?'<div class="match-note">WAITING FOR BALLS FROM THE POT</div>':pending?'<div class="match-note">WAITING FOR LOSER POT DRAW</div>':!m.a&&!m.b?'<div class="match-note">NO PLAYER DRAWN</div>':''}</div>`;
+  return `<div class="match-card ${placeholder||pending||(!m.a&&!m.b)?'pending':''}"><div class="match-meta"><span>MATCH ${String(i+1).padStart(2,'0')}</span><span>${status}</span></div><div class="match-players">${players}</div>${scoreFields}${m.winner?`<div class="match-note">${escapeHtml(m.winner)} ADVANCES</div>`:placeholder?'<div class="match-note">LOSERS ON THE WHEEL WILL FILL THESE PLACES</div>':openingWait?'<div class="match-note">WAITING FOR WHEEL PICKS</div>':pending?'<div class="match-note">WAITING FOR LOSER WHEEL PICK</div>':!m.a&&!m.b?'<div class="match-note">NO PLAYER DRAWN</div>':''}</div>`;
 }
 function playerSlot(name,m,index){if(!name)return '<div class="match-player empty"><span class="name">TBD</span><span class="score">–</span></div>';const winner=m.winner===name;return `<div class="match-player ${winner?'winner':''}"><span class="name">${escapeHtml(name)}</span><span class="score">${m.sa===null?'':index===0?m.sa:m.sb}</span>${winner?'<span>✦</span>':''}</div>`;}
 
@@ -193,14 +193,7 @@ document.body.addEventListener('submit',e=>{
   const ds=state.drawSession;if(r===0&&ds&&!ds.done&&ds.waitingScore===i){ds.waitingScore=null;ds.pairNo++;if(ds.pairNo>=Math.floor(state.players.length/2)){if(state.players.length%2)ds.oddPending=true;else finishPrimaryDraw();}}
   syncRounds(rounds);const final=rounds.at(-1)?.[0];state.champion=final?.a&&final?.b&&final.winner?final.winner:null;save();if(state.champion)celebrate();
 });
-$('#redrawBtn').addEventListener('click',()=>{openBallDraw('chance');return;
-  const losers=shuffle(firstRoundLosers().filter(name=>!(state.drawnLosers||[]).includes(name)));if(!losers.length)return notify('Score a first-round match to put a loser in the pot.');
-  const next=state.rounds[0].find(m=>m.loserPlaceholders?.length||m.loserPlaceholder);if(!next)return notify('There are no open loser places.');
-  const winner=losers[0],slots=next.loserPlaceholders||[next.loserPlaceholder];slots.shift();next.loserPlaceholders=slots;delete next.loserPlaceholder;
-  if(next.a&&!next.b)next.b=winner;else if(!next.a)next.a=winner;else if(!next.b)next.b=winner;else return notify('That match is already full.');
-  next.reentry=true;next.winner=null;next.sa=null;next.sb=null;state.drawnLosers=[...(state.drawnLosers||[]),winner];
-  syncRounds(state.rounds);state.champion=null;save();notify(`${winner} drawn into the next open loser place.`);
-});
+$('#redrawBtn').addEventListener('click',()=>openBallDraw('chance'));
 $('#resetBtn').addEventListener('click',()=>{if(!confirm('Reset this tournament and clear its saved players and scores?'))return;localStorage.removeItem(STORAGE_KEY);location.reload();});
 $('#fullscreenBtn').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{notify('Use your browser menu to enter fullscreen.');}});
 $('#viewModeBtn').addEventListener('click',()=>{document.body.classList.toggle('scoreboard');$('#viewModeBtn').innerHTML=document.body.classList.contains('scoreboard')?'⊞ <span>BRACKET VIEW</span>':'⛶ <span>TV SCOREBOARD</span>';document.querySelector('#bracketSection').scrollIntoView({behavior:'smooth'});});

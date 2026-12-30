@@ -4,7 +4,7 @@ A TV-friendly New Year's Eve peg game tournament manager. It runs as a static si
 
 ## Run it
 
-Open `index.html` in a modern browser and add between 2 and 16 players. Each name appears as a ball in the pot. Draw two balls to reveal a matchup, enter its score, then draw the next pair. First-round losers appear in the Second Chance pot and fill open bracket places one matchup at a time.
+Open `index.html` in a modern browser and add between 2 and 16 players. The wheel fills as you add names. Spin twice to select each matchup, enter its score, then spin for the next pair. First-round losers rejoin the wheel for open bracket places.
 
 Use **Full Screen** before casting to a TV. **TV Scoreboard** hides the registration controls and shows the bracket larger. Match scores and tournament state remain saved when the tab is closed.
 

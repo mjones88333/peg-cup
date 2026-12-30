@@ -36,7 +36,7 @@
       <article class="panel draw-panel">
         <div class="panel-head"><div><span class="section-kicker">OPENING ROUND</span><h3>DRAW <em>MATCHES</em></h3></div><span class="draw-emblem">✦</span></div>
         <p class="draw-intro">Spin twice to choose each one-on-one matchup.</p>
-        <div id="potPreview" class="pot-preview" aria-label="Names in the draw pot"></div>
+        <div id="potPreview" class="pot-preview" aria-label="Names on the draw wheel"></div>
         <button id="drawBtn" class="primary-btn" disabled><span>&#10022;</span> DRAW THE FIRST MATCH <span class="btn-arrow">&#8599;</span></button>
         <div id="drawCeremony" class="draw-ceremony hidden" aria-live="polite"></div>
       </article>
@@ -50,8 +50,8 @@
 
     <section id="secondChanceSection" class="second-chance hidden">
       <div class="bracket-title-row"><div><h2>SECOND <em>CHANCE</em></h2></div></div>
-      <p class="chance-intro">Losing players join the pot as their scores are saved. Draw the next matchup’s balls, play it, then move to the next open place.</p>
-      <button id="redrawBtn" class="secondary-btn">◉ &nbsp; DRAW LOSER BALLS <span>↗</span></button>
+      <p class="chance-intro">First-round losers rejoin the wheel. Spin for each open place, then play the matchup.</p>
+      <button id="redrawBtn" class="secondary-btn">&#8635; &nbsp; SPIN FOR LOSERS <span>&#8599;</span></button>
       <div id="loserBracket" class="bracket-wrap hidden"></div>
     </section>
 
@@ -62,6 +62,6 @@
 
   <div id="toast" class="toast" role="status"></div>
   <div id="confettiLayer" aria-hidden="true"></div>
-  <script src="app.js?v=20261230-12"></script>
+  <script src="app.js?v=20261230-14"></script>
 </body>
 </html>
