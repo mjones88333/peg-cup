@@ -1,4 +1,4 @@
-﻿# Peg Cup
+﻿# The Peg Game
 
 A TV-friendly New Year's Eve peg game tournament manager. It runs as a static site with no build step or server. Tournament data is saved in the current browser on the current device.
 

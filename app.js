@@ -59,7 +59,7 @@ function render(){
   $('#registrationHint').textContent=state.drawn?'DRAW LOCKED':state.players.length<2?'ADD AT LEAST 2 TO DRAW':`${16-state.players.length} PLACES REMAINING`;
   $('#playerList').innerHTML=state.players.length?state.players.map((name,i)=>`<div class="player-row"><span class="player-num">${String(i+1).padStart(2,'0')}</span><span class="player-name">${escapeHtml(name)}</span>${state.drawn?'':`<button class="remove-player" data-remove="${i}" aria-label="Remove ${escapeHtml(name)}">×</button>`}</div>`).join(''):'<div class="empty-roster">No names on the team sheet yet.</div>';
   const potNames=state.drawSession?(state.drawSession.done?[]:state.drawSession.remaining):state.players;
-  $('#potPreview').innerHTML=potNames.length?'<div class="pot-bowl-preview">'+potNames.map((name,i)=>'<span class="pot-ball-preview" style="--ball-index:'+i+'" title="'+escapeHtml(name)+'">'+escapeHtml(name.slice(0,1).toUpperCase())+'</span>').join('')+'<div class="pot-lip"></div><small>'+potNames.length+' BALL'+(potNames.length===1?'':'S')+' LEFT IN THE POT</small></div>':'<div class="pot-empty">'+(state.players.length?'The pot is empty.':'Add names to fill the draw pot.')+'</div>';
+  $('#potPreview').innerHTML=potNames.length?'<div class="ball-pot" aria-label="'+potNames.length+' names in draw pot"><div class="ball-pot-balls">'+potNames.map((name,i)=>'<span class="pot-ball-preview" style="--ball-index:'+i+'" title="'+escapeHtml(name)+'">'+escapeHtml(name.slice(0,1).toUpperCase())+'</span>').join('')+'</div><div class="ball-pot-rim"></div><div class="ball-pot-front"></div><small>'+potNames.length+' BALL'+(potNames.length===1?'':'S')+' IN THE POT</small></div>':'<div class="pot-empty">'+(state.players.length?'The pot is empty.':'Add names to fill the draw pot.')+'</div>';
   $('#emptyState').classList.toggle('hidden',state.drawn);$('#bracketWrap').classList.toggle('hidden',!state.drawn);
   if(state.drawn)renderBracket($('#bracketWrap'),state.rounds,'main');
   const pending=state.rounds?.[0]?.some(m=>m.loserPlaceholder||m.loserPlaceholders?.length);
@@ -121,7 +121,7 @@ function openBallDraw(kind){
     activeDraw={kind:'chance',required,selected:[],available:shuffle(firstRoundLosers().filter(name=>!(state.drawnLosers||[]).includes(name))),matchIndex:state.rounds[0].indexOf(match)};
   }
   $('#dialogKicker').textContent=kind==='main'?'THE OPENING DRAW':'THE SECOND CHANCE DRAW';$('#dialogTitle').textContent='DRAW A BALL';$('#dialogText').textContent='A hand reaches into the pot and opens a name.';$('#drawResults').innerHTML='';
-  $('#dialogVisual').innerHTML='<div class="pick-scene"><div class="pick-balls"><i>✦</i><i>✦</i><i>✦</i><i>✦</i><i>✦</i><i>✦</i></div><div class="pick-pot"><span class="pot-rim"></span></div><div class="pick-hand"><svg viewBox="0 0 80 100" aria-hidden="true"><path d="M26 94c-8-3-12-11-13-21L8 50c-1-5 6-8 9-3l6 13-4-35c-1-7 9-8 10-1l4 25-1-38c0-8 11-8 11 0l1 38 3-30c1-7 11-6 10 2l-1 32 5-20c2-7 12-4 10 3l-7 36c-2 13-11 22-25 24z"/></svg></div><div class="reveal-ball"><span class="reveal-name">?</span></div></div>';
+  $('#dialogVisual').innerHTML='<div class="draw-ceremony"><div class="ceremony-halo"></div><div class="ceremony-stars">&#10022; &nbsp; &#10023; &nbsp; &#10022;</div><div class="ceremony-pot"><div class="ceremony-balls"><i>&#10022;</i><i>&#10023;</i><i>&#10022;</i><i>&#10023;</i><i>&#10022;</i><i>&#10023;</i><i>&#10022;</i><i>&#10023;</i></div><div class="ceremony-pot-front"></div><div class="ceremony-pot-rim"></div></div><svg class="ceremony-hand" viewBox="0 0 120 190" aria-hidden="true"><path class="hand-sleeve" d="M67 0h53v75l-20 22-42-20z"/><path class="hand-cuff" d="M56 70l45 17-10 22-45-17z"/><path class="hand-skin" d="M57 82c-8-4-15 1-16 9l-4 31c-1 9 4 17 13 20l17 7c9 3 19-2 22-11l12-34c2-7-8-11-11-4l-6 13 7-24c2-8-9-11-12-3l-8 19 5-28c1-8-10-10-12-2l-5 24 3-12c2-7-8-10-11-3l-5 15 2-9c1-5-4-9-9-8z"/></svg><div class="reveal-ball"><span class="reveal-name">?</span></div></div>';
   $('#dialogVisual').classList.remove('picking','revealed');
   $('#confirmDraw').disabled=false;$('#confirmDraw').textContent='DRAW A BALL  ↗';$('#drawDialog').showModal();
 }
@@ -144,7 +144,7 @@ $('#confirmDraw').addEventListener('click',async()=>{
   if(activeDraw.complete){$('#drawDialog').close();activeDraw=null;return;}
   const name=activeDraw.available.shift();if(!name)return notify('There are no names left in this pot.');
   drawAnimating=true;$('#confirmDraw').disabled=true;$('#dialogVisual').classList.remove('revealed');$('#dialogVisual').classList.add('picking');
-  await new Promise(resolve=>setTimeout(resolve,950));
+  await new Promise(resolve=>setTimeout(resolve,1550));
   activeDraw.selected.push(name);$('#dialogVisual').classList.remove('picking');$('#dialogVisual').classList.add('revealed');$('.reveal-name').textContent=name;drawAnimating=false;
   if(activeDraw.selected.length<activeDraw.required){$('#dialogText').textContent=name+' — now draw the next ball.';$('#confirmDraw').disabled=false;$('#confirmDraw').textContent='DRAW SECOND BALL  ↗';return;}
   commitDrawPick();
